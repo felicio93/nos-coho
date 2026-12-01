@@ -426,8 +426,11 @@ def _setup_group(cfg: dict, mdir: Path, group_id: str,
         print(f"  WARNING {group_id}: no modulefiles/ found "
               f"in {idir}.")
 
-    # --- first group: symlink hotstart ---
+    # --- first group: prewet the river source elements, symlink hotstart ---
     if group_index == 0:
+        from workflow.models.schism.run.prewet_sources import apply_prewet
+        if not apply_prewet(cfg, mdir, idir, group_id):
+            return False
         if not _link(idir / "hotstart.nc",
                      rdir / "hotstart.nc"):
             print(f"  ERROR {group_id}: first-group hotstart "

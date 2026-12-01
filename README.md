@@ -696,7 +696,7 @@ on mismatch); SLURM steps call the env interpreter by full path.
 
 | File | Main keys |
 |------|-----------|
-| `schism.yaml` | `estuary_temp/sal`, `outside_temp/sal`, `open_boundary_flags`, `tobc`, `sobc`, `tidal_constituents`, `tidal_cutoff_depth`, `open_boundaries`, `hycom_dt`, `hycom_lon_shift`, `nudge_stride`, `nbin`, `mne_bin`, `chain_hotstart` |
+| `schism.yaml` | `estuary_temp/sal`, `outside_temp/sal`, `open_boundary_flags`, `tobc`, `sobc`, `tidal_constituents`, `tidal_cutoff_depth`, `open_boundaries`, `hycom_dt`, `hycom_lon_shift`, `nudge_stride`, `nbin`, `mne_bin`, `chain_hotstart`, `prewet_sources` |
 | `schism_2d.yaml` | `open_boundary_flags` (`[[3, 0, 0, 0]]`: tides only), `tidal_constituents`, `tidal_cutoff_depth`, `chain_hotstart` |
 | `schism_wwm.yaml` | `wwm_cutoff_freq`, `wwm_outstyle_station`, `wwm_lsp1d`, `wwm_lsp2d`, `wwm_deltc_hotfile`, `wwm_procname` |
 | `ufs_schism.yaml` | DATM (`datm_subdir`, `datm_filename_template`, `dt_atmos`), coupling (`coupling_dt`, `*_model`, `cpl_mode`, `coupling_config`, `case_name`), PET lists (`med/atm/ocn_petlist_bounds`), OMP threads |
@@ -712,6 +712,25 @@ only the first pending group and stops after it (the later groups have no
 models, its restarts and pointer files) in place and run `submit_run` again,
 or set `true`, re-run `setup_run` for the remaining groups (move their
 `setup_run.done` aside) and run `submit_run`.
+
+`prewet_sources` (default `0.05` m; `0` = off): rivers placed on dry land.
+SCHISM adds a source's water to its element even when the element is dry,
+but a dry element has no outflow, the level at its dry nodes is capped at
+the ground at the end of every step (`misc_subs.F90`, `levels1`), and the
+element only becomes wet when the depth exceeds `h0` at all its nodes in one
+step. A river on dry land (coast clipped at MSL, floodplains above it) would
+first fill its nodes up to the ground, then lose every step whose inflow
+wets the element by less than `h0` (on 750 m elements, rivers below roughly
+80-100 m3/s). `setup_run` therefore raises, in the first group's HYCOM
+hotstart only, the water level at the nodes of every source element to at
+least `prewet_sources` above the ground; from there the water spreads downhill
+through the normal wetting. Deeper nodes are unchanged (no effect on meshes
+clipped below MSL); the original `eta2` is saved as
+`hotstart_eta2_original.npy`, `prewet_sources.done` prevents a second
+application, chained and user hotstarts are never changed. Rain on dry land is
+still dropped (no land hydrology in SCHISM). After a run,
+`python -m workflow.models.schism.run.prewet_sources --config <cfg>` lists how
+often each source element was dry (from `dryFlagElement` in `out2d_*.nc`).
 
 `chain_ww3_restart` (UFS+WW3, default `true`): copy the WW3 restart to the
 next group; `false` cold-starts WW3 every group (DATM and mediator restarts

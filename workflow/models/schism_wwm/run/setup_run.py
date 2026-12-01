@@ -263,6 +263,9 @@ def _setup_group(cfg, mdir, group_id, group_index,
 
     # --- SCHISM hotstart (first group only) ---
     if group_index == 0:
+        from workflow.models.schism.run.prewet_sources import apply_prewet
+        if not apply_prewet(cfg, mdir, idir, group_id):
+            return False
         if not _link(idir / "hotstart.nc", rdir / "hotstart.nc"):
             print(f"  ERROR {group_id}: first-group hotstart.nc missing.")
             return False

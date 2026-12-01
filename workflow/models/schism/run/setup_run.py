@@ -10,7 +10,8 @@ can be launched:
   * Symlinks the group boundary/nudging/source inputs from I{ID}_{group_id}/
   * Symlinks the whole sflux/ directory from I{ID}_{group_id}/
   * For the first group only: symlinks hotstart.nc ->
-    I{ID}_{first}/hotstart.nc
+    I{ID}_{first}/hotstart.nc, after starting the river source elements wet
+    in it (prewet_sources.py; project.yaml prewet_sources, default 0.05 m)
   * Copies the SCHISM MPI executable into the run dir
   * Creates outputs/ with empty placeholder files SCHISM requires
   * Adapts fix/run_test -> R{ID}_{group_id}/run_test  (unique job name)
@@ -409,6 +410,9 @@ def _setup_group(cfg: dict, mdir: Path, group_id: str,
     # --- first group: symlink hotstart from I{ID}_{first} ---
     # (a cold-start profile starts from rest: ihot = 0, no hotstart.nc)
     if group_index == 0 and profile.first_hotstart:
+        from workflow.models.schism.run.prewet_sources import apply_prewet
+        if not apply_prewet(cfg, mdir, idir, group_id):
+            return False
         if not _link(idir / "hotstart.nc",
                      rdir / "hotstart.nc"):
             print(f"  ERROR {group_id}: first-group hotstart missing: "

@@ -80,6 +80,12 @@ mne_bin: 1600
 #           only; later groups have no hotstart.nc link until you chain them
 #           yourself, so do not use false for multi-group production runs.
 chain_hotstart: true
+# River sources on dry land (first group only): in the HYCOM hotstart made by
+# gen_hotstart, the water level at the nodes of every source element is
+# raised to at least this many metres above the ground, so the river enters
+# a wet element (SCHISM caps the level at dry nodes at the ground and drops
+# inflow that wets an element by less than h0 in one step). 0 = off.
+prewet_sources: 0.05
 
 # =============================================================================
 # PART 2 — UFS-SCHISM+WW3 parameters
