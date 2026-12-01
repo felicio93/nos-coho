@@ -271,9 +271,15 @@ def _process_group(group_id: str, cfg: dict, rivers: list,
         print(f"  {group_id}: {ceil}-record stack — "
               f"{ceil - npad} from GloFAS, {npad} pad-repeated.")
 
-    # Match source_schism points -> nearest SCHISM element
+    # Match source_schism points -> nearest SCHISM element, in the mesh's
+    # longitude convention (0..360 for the Alaska meshes, -180..180 for
+    # meshes with negative longitudes)
     tree          = KDTree(centroids)
-    schism_coords = np.array([[r["schism_lon"] % 360, r["schism_lat"]]
+    if np.min(centroids[:, 0]) < 0:
+        wrap = lambda lon: (lon + 180.0) % 360.0 - 180.0
+    else:
+        wrap = lambda lon: lon % 360
+    schism_coords = np.array([[wrap(r["schism_lon"]), r["schism_lat"]]
                                for r in rivers])
     dists, nearest_idx = tree.query(schism_coords)
 
