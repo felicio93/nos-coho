@@ -554,7 +554,8 @@ def run_timeseries(a):
                             else "  [no observations]"),
                          fontsize=11, fontweight="bold")
             ax.grid(True, ls="--", color="gray", lw=0.5)
-            ax.legend(loc="upper left", fontsize=9, ncol=1)
+            ax.legend(loc=a.legend_loc.get(var, "upper left"), fontsize=9,
+                      ncol=1)
             loc = mdates.AutoDateLocator()
             ax.xaxis.set_major_locator(loc)
             ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
@@ -856,6 +857,10 @@ def main(argv=None):
     t.add_argument("--ylim", default="global", choices=["global", "auto"],
                    help="global: one y range per variable over all stations "
                         "(as station_skill); auto: per figure")
+    t.add_argument("--legend", nargs="+", default=["temp=lower left"],
+                   help="legend position per variable, e.g. 'temp=lower left' "
+                        "'wl=upper right' (default: temp lower left, wl upper "
+                        "left)")
     t.add_argument("--yrange", nargs="+",
                    help="fixed y range per variable, e.g. temp=0,20 wl=-3,3 "
                         "(overrides --ylim for that variable)")
@@ -872,6 +877,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.labels and len(a.labels) != len(a.runs):
         ap.error("--labels needs one label per run")
+    if a.cmd == "timeseries":
+        a.legend_loc = {}
+        for r in a.legend:
+            k, _, v = r.partition("=")
+            if k not in TS_VARS or not v:
+                ap.error(f"--legend {r}: use VAR=POSITION, e.g. 'temp=lower left'")
+            a.legend_loc[k] = v
     {"maps": run_maps, "timeseries": run_timeseries,
      "fixmaps": run_fixmaps, "argo": run_argo}[a.cmd](a)
 
