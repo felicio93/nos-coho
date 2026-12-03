@@ -511,6 +511,13 @@ def run_timeseries(a):
                                     [m.loc[t0:t1].dropna().values
                                      for m in have])}))
         lims = _shared_ylims(plots) if a.ylim == "global" else {}
+        for r in a.yrange or []:
+            k, _, v = r.partition("=")
+            if k == var:
+                try:
+                    lims[var] = tuple(float(x) for x in v.split(","))
+                except ValueError:
+                    sys.exit(f"ERROR: --yrange {r}: use VAR=LO,HI")
         for _, kw in plots:
             sid, e0, obs, t0, t1 = (kw["sid"], kw["entry"], kw["obs"],
                                     kw["t0"], kw["t1"])
@@ -849,6 +856,9 @@ def main(argv=None):
     t.add_argument("--ylim", default="global", choices=["global", "auto"],
                    help="global: one y range per variable over all stations "
                         "(as station_skill); auto: per figure")
+    t.add_argument("--yrange", nargs="+",
+                   help="fixed y range per variable, e.g. temp=0,20 wl=-3,3 "
+                        "(overrides --ylim for that variable)")
     f = sub.choices["fixmaps"]
     f.add_argument("--panel-width", type=float, default=7.0,
                    help="width of one panel (inches)")
