@@ -1,6 +1,6 @@
 #!/bin/bash --login
 #
-# stofs_ak_workflow starter job card. For every run directory the workflow rewrites
+# nos-coho starter job card. For every run directory the workflow rewrites
 # -J (job name) and -D (run directory). Review before use:
 #   -N / -n  compute cores + scribe cores; 80 cores per Hercules node. M31: 500 compute cores
 #            (~1000 mesh nodes each for ~500k nodes) + 1 scribe = 501 tasks on 7 nodes. gen_partition makes

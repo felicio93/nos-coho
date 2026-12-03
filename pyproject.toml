@@ -3,9 +3,9 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stofs-ak-workflow"
-version = "0.1.0"
-description = "Automated pre-processing, run management, and post-processing workflow for the SCHISM ocean model (and future coupled/UFS-Coastal variants), targeting the STOFS-AK Alaska/Bering Sea domain."
+name = "nos-coho"
+version = "0.2.0"
+description = "NOS-COHO (Coupled Ocean Hindcast Orchestrator): builds, sets up, runs and evaluates SCHISM hindcasts, standalone or coupled to waves and sea ice, in or outside UFS-Coastal."
 readme = "README.md"
 requires-python = ">=3.8"
 authors = [
@@ -19,7 +19,7 @@ dependencies = [
 # Optional dependency groups. These mirror the conda environments the
 # workflow uses on Hercules (swf_main / swf_plot). They are declared here for
 # documentation and for non-conda installs; on Hercules the conda envs remain
-# the source of truth (see workflow/core/environment.py).
+# the source of truth (see coho/core/environment.py).
 [project.optional-dependencies]
 download = ["cdsapi", "netCDF4", "xarray", "scipy", "numpy"]
 plot = ["xarray", "matplotlib", "cartopy", "imageio", "netCDF4", "pandas", "numpy"]
@@ -28,33 +28,31 @@ plot = ["xarray", "matplotlib", "cartopy", "imageio", "netCDF4", "pandas", "nump
 collocate = ["ocstrack", "gsw", "xarray", "netCDF4", "numpy", "scipy"]
 
 [project.scripts]
-stofs-ak = "orchestrator:main"
+coho = "coho.orchestrator:main"
 
-[tool.setuptools]
-# The package is the `workflow` directory; orchestrator.py is a top-level
-# module exposed as the `stofs-ak` console script.
-py-modules = ["orchestrator"]
+[project.urls]
+Repository = "https://github.com/felicio93/nos-coho"
 
 [tool.setuptools.packages.find]
-include = ["workflow*"]
+include = ["coho*"]
 
 [tool.setuptools.package-data]
 # Ship the SLURM templates that live inside the model packages.
-"workflow.build" = [
+"coho.build" = [
   "machines/*.yaml",
   "machines/*.lua",
   "templates/*.sbatch",
 ]
-"workflow.models.schism" = [
+"coho.models.schism" = [
   "templates/slurm/*.sbatch",
   "templates/auto_hotstart.py",
 ]
-"workflow.models.ufs_schism" = [
+"coho.models.ufs_schism" = [
   "templates/slurm/*.sbatch",
 ]
-"workflow.models.schism_wwm" = [
+"coho.models.schism_wwm" = [
   "templates/slurm/*.sbatch",
 ]
-"workflow.models.ufs_schism_ww3" = [
+"coho.models.ufs_schism_ww3" = [
   "templates/slurm/*.sbatch",
 ]

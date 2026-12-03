@@ -10,7 +10,7 @@ For every model folder it verifies that:
     their @@MODULES:<kind>@@ placeholders match a build target;
   * the eight expected files exist (and no stray yaml, e.g. a separate
     schism.yaml in a derived-model folder, which would be ignored);
-  * the folder loads through workflow.core.config.load_config and passes
+  * the folder loads through coho.core.config.load_config and passes
     orchestrator.validate_config, and project.yaml model_type matches the
     folder name;
   * every steps.yaml key is a known step, is a boolean, and applies to the
@@ -35,12 +35,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import orchestrator as orch                       # noqa: E402
-from workflow.core.config import (               # noqa: E402
+from coho import orchestrator as orch            # noqa: E402
+from coho.core.config import (               # noqa: E402
     load_config, KNOWN_MODEL_TYPES,
 )
-from workflow.build.recipe import validate_build  # noqa: E402
-from workflow.core.scaffold import (  # noqa: E402
+from coho.build.recipe import validate_build  # noqa: E402
+from coho.core.scaffold import (  # noqa: E402
     TEMPLATE_FILES, _MODULES_RE, template_file,
 )
 
@@ -142,7 +142,7 @@ def check_vgrid_examples(path: Path) -> list:
     """Uncomment each '# vgrid:' example of modelsetup.yaml and build its
     master grids; return error strings."""
     import yaml
-    from workflow.core.vgrid import master_grid
+    from coho.core.vgrid import master_grid
     lines = path.read_text().split("\n")
     starts = [i for i, l in enumerate(lines) if l.startswith("# vgrid:")]
     if len(starts) < 2:

@@ -1,4 +1,4 @@
-# Audit record — stofs_ak_workflow
+# Audit record — stofs_ak_workflow (now NOS-COHO)
 
 Static review of the whole package (core, downloaders, diagnostics, tidal,
 orchestrator, SCHISM / SCHISM+WWM / UFS-SCHISM / UFS-SCHISM+WW3 models).
@@ -9,7 +9,7 @@ recorded here.
 Legend: **Fixed** = code changed. **Documented** = behaviour kept, now
 described. **Reported** = known limitation, deliberately not changed.
 
-Paths are relative to the repo root; `models/` = `workflow/models/`.
+Paths are relative to the repo root; `models/` = `coho/models/`.
 
 ## 1. Fixed
 
@@ -68,7 +68,7 @@ Paths are relative to the repo root; `models/` = `workflow/models/`.
 - `pyproject.toml` ships `schism_wwm` and `ufs_schism_ww3` templates; `models/ufs_schism/run/__init__.py` added.
 - Removed unreferenced files: root-level copies `schism_wwm/templates/collocate_altimetry_*.sbatch`, `ufs_schism/templates/run_combine_output.sbatch`; never-rendered `compare_sst_mpi`, `plot_outputs_frames`, `plot_outputs_ww3_mpi`; unreachable `plot_hs.py`.
 - Removed dead config keys from templates (`datm_fill_value`, `datm_time_units_template`, `run_type`, `restart_n`, `compare_sst_max_ntasks`, argo `*_hist_color`), dead substitutions and helpers, 36 unused imports, `ProgressTracker.label`, `datetime.utcnow()`.
-- Config templates: the shared `templates/config_example/*.yaml` and the per-model yamls under `workflow/models/*/templates/config/` were replaced by one complete, checked folder per model (`templates/config_example/<model>/`, from the four validated reference runs) plus `utils/check_config_templates.py`.
+- Config templates: the shared `templates/config_example/*.yaml` and the per-model yamls under `coho/models/*/templates/config/` were replaced by one complete, checked folder per model (`templates/config_example/<model>/`, from the four validated reference runs) plus `utils/check_config_templates.py`.
 - Conventions: `Optional[str]` for `only`; shared `DEFAULT_ACCOUNT/PARTITION/MAIL_USER` in `core/slurm.py`; shared `is_dtn()/dtn_skip()` in `core/environment.py`; `core/templating.py`; `--group` accepted as alias of `--month` in the plot/diag CLIs; docstring underlines normalised.
 - `gen_wwminput` docstring now says the `&STATION` block is generated; a template missing a section is reported as an error instead of silently mis-assigning `BEGTC/ENDTC`.
 
@@ -109,7 +109,7 @@ exits 0 and the job script wrote the sentinel. The job scripts and tutorial
 claimed the line was commented out.
 
 **Evidence of the fix** (scratch tests on I11_20250901 with executables built
-from the pristine upstream source by `workflow/build/hycom_patches.py`):
+from the pristine upstream source by `coho/build/hycom_patches.py`):
 boundary T/S/SSH/speed within 0.025 degC / 0.016 psu / 0.002 m / 0.009 m/s of
 the nearest HYCOM value; nudging files identical to M11's; hotstart byte for
 byte identical to M11's; the shifted variant on this mesh stops with

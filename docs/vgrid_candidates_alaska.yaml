@@ -1,5 +1,5 @@
 # Candidate vertical grids for the Alaska meshes (round 2), scored with
-#   python -m workflow.core.vgrid_eval --hgrid <fix>/hgrid.gr3 \
+#   python -m coho.core.vgrid_eval --hgrid <fix>/hgrid.gr3 \
 #          --candidates docs/vgrid_candidates_alaska.yaml --out vgrid_eval.txt
 # Each entry is a modelsetup.yaml vgrid: block; the first is the cost
 # reference (prisms = 1.00). Copy the chosen one into modelsetup.yaml.

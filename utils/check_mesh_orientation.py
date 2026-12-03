@@ -11,13 +11,13 @@ SCHISM needs counter-clockwise elements and aborts with
 Exit status 1 when any file has bad elements. It does not change the
 files: regenerate the mesh with its elements ordered counter-clockwise.
 The same check runs in --check-fix and before the preprocess and run
-phases (workflow/core/mesh_check.py).
+phases (coho/core/mesh_check.py).
 """
 
 import argparse
 import sys
 
-from workflow.core.mesh_check import check_file
+from coho.core.mesh_check import check_file
 
 
 def main(argv=None):

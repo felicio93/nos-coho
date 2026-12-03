@@ -1,6 +1,6 @@
 #!/bin/bash --login
 #
-# stofs_ak_workflow starter job card. For every run directory the workflow rewrites
+# nos-coho starter job card. For every run directory the workflow rewrites
 # -J (job name) and -D (run directory). Review before use:
 #   -N / -n  compute cores (see partition.prop) + scribe cores; 80 cores per Hercules node
 #   -t       wall time of ONE group (monthly groups need much more than the 2-day test groups)

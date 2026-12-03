@@ -1,6 +1,6 @@
 #!/bin/bash --login
 #
-# stofs_ak_workflow starter job card. For every run directory the workflow rewrites
+# nos-coho starter job card. For every run directory the workflow rewrites
 # -J (job name) and -D (run directory), and the executable on the srun line. Review before use:
 #   -N / -n  all PETs of ufs.configure: ATM + MED + SCHISM + WW3 (see *_petlist_bounds in ufs_schism_ww3.yaml, keep them in sync)
 #   -t       wall time of ONE group (monthly groups need much more than the 2-day test groups)

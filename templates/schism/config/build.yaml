@@ -3,7 +3,7 @@
 # Used by the `build` steps (executables are installed into M{id}/bin/ under
 # the names in `executables:` of project.yaml, with a BUILD_INFO record).
 #
-#   machine      machine profile: workflow/build/machines/<name>.yaml (or a
+#   machine      machine profile: coho/build/machines/<name>.yaml (or a
 #                path to your own .yaml). Holds modules, compilers, UFS modulefile.
 #   source_root  where the sources are cloned and built (outside the repo and M*).
 #   sources      one checkout per source: repo + ref (branch, tag or commit).

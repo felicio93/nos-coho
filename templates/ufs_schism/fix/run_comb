@@ -1,6 +1,6 @@
 #!/bin/bash --login
 #
-# stofs_ak_workflow starter job card: combines the end-of-group hotstart. The workflow rewrites
+# nos-coho starter job card: combines the end-of-group hotstart. The workflow rewrites
 # -J, -D (./outputs) and the combine_hotstart7 command (executables.combine_hotstart, -i = nhot_write).
 #
 #SBATCH -D ./outputs

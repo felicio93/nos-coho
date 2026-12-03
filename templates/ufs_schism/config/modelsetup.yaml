@@ -3,7 +3,7 @@
 # =============================================================================
 # The setup phase builds the fix/ files that depend only on the mesh, once per
 # project, after the build phase and before preprocessing:
-#     stofs-ak --run --phase setup --config <config_dir>
+#     coho --run --phase setup --config <config_dir>
 # (also part of --phase all). Its steps are switched on in steps.yaml
 # (# Setup section) and run in this order:
 #     gen_vgrid -> replicate_fix -> gen_nudge_gr3 -> gen_estuary -> inspect_mesh

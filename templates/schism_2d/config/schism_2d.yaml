@@ -2,7 +2,7 @@
 # schism_2d.yaml — SCHISM 2D (barotropic, one layer) model parameters
 # =============================================================================
 # Copied into your project's config/ directory when model_type: schism_2d.
-# Loaded automatically by workflow.core.config.load_config.
+# Loaded automatically by coho.core.config.load_config.
 #
 # 2D in SCHISM = vgrid.in with one layer (fix/vgrid.in, shipped by
 # --new-project) + param.nml ibc = 1, ibtp = 0 (no T/S transport). The run

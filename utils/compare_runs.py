@@ -45,7 +45,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from workflow.models.schism.postprocess import plot_common as pc  # noqa: E402
+from coho.models.schism.postprocess import plot_common as pc  # noqa: E402
 
 MAP_VARS = {
     "elevation":        ("Water level (m)", "elev"),
@@ -163,7 +163,7 @@ def _extents(runs_mesh, zooms, pad):
 
 
 def _load_run_mesh(root, pid, first_nc):
-    from workflow.core.plot_style import read_mesh_boundaries
+    from coho.core.plot_style import read_mesh_boundaries
     x, y, _, tri, is_tri = pc.load_mesh(Path(first_nc))
     bnd = None
     for name in ("hgrid.ll", "hgrid.gr3"):
@@ -217,7 +217,7 @@ def _draw_frame(task, labels, extents, specs, dpi):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from workflow.core.plot_style import _draw_boundaries
+    from coho.core.plot_style import _draw_boundaries
 
     var, ext_name, t, locs, out_jpg = task
     if Path(out_jpg).exists():
@@ -404,7 +404,7 @@ def _model_sta(root: Path, pid: str, column: int, staout: int):
     groups joined (first group wins where they overlap)."""
     import numpy as np
     import pandas as pd
-    from workflow.models.schism.postprocess.station_skill import _read_staout
+    from coho.models.schism.postprocess.station_skill import _read_staout
     parts = []
     for rdir in _run_dirs(root, pid):
         got = _read_staout(rdir / "outputs", staout)
@@ -436,7 +436,7 @@ TS_VARS = {
 
 
 def _ts_entry(sta_lookup, sid, tok):
-    from workflow.models.schism.postprocess.station_skill import (
+    from coho.models.schism.postprocess.station_skill import (
         _station_for_var)
     return _station_for_var(tok, sid, sta_lookup)
 
@@ -448,8 +448,8 @@ def run_timeseries(a):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import matplotlib.dates as mdates
-    from workflow.core.station_parser import parse_station_in
-    from workflow.models.schism.postprocess.station_skill import (
+    from coho.core.station_parser import parse_station_in
+    from coho.models.schism.postprocess.station_skill import (
         _metrics, _build_station_lookup, _obs_for_variable, _depth_label,
         _shared_ylims)
 
@@ -651,7 +651,7 @@ def run_argo(a):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.collections import LineCollection
-    from workflow.models.schism.postprocess.argo_plots import (
+    from coho.models.schism.postprocess.argo_plots import (
         VAR_META, _interp_profile, _compute_profile_metrics, _depth_pos)
 
     root, pids = Path(a.root), [str(p) for p in a.runs]

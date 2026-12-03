@@ -4,7 +4,7 @@
 # Copied into your project's config/ directory when model_type: schism_mice.
 # Same keys as schism.yaml; the sea-ice settings are in fix/mice.nml and
 # fix/namelist.icepack.
-# Loaded automatically by workflow.core.config.load_config (optional file).
+# Loaded automatically by coho.core.config.load_config (optional file).
 
 # Temperature and salinity assigned to estuary nodes (shallow nodes with
 # depth < estuary_depth_threshold in modelsetup.yaml). These represent the

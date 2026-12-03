@@ -8,7 +8,7 @@
 project_id: "31"
 
 # Which model configuration to run. Selects the driver under
-# workflow/models/<model_type>/. Supported:
+# coho/models/<model_type>/. Supported:
 #   schism          SCHISM standalone
 #   schism_2d       SCHISM standalone, 2D barotropic (one layer)
 #   schism_wwm      SCHISM + WWM, internally coupled
@@ -121,7 +121,7 @@ slurm:
   # aggregate_hycom: one job per group and variable (SSH, UV, TS)
   aggregate_hycom_mem: "32G"
   aggregate_hycom_walltime: "02:00:00"
-  # Build jobs (workflow.build); UFS builds compile much more
+  # Build jobs (coho.build); UFS builds compile much more
   build_cpus: 8
   build_mem: "16G"
   build_walltime: "02:00:00"

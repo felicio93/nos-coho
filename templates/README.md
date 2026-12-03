@@ -16,7 +16,7 @@ code:
 export CFG=<project_dir>/M11/config            # M12/M13/M14 for the other models
 mkdir -p $CFG
 cp $WF/templates/schism/config/*.yaml $CFG/
-stofs-ak --init --config $CFG
+coho --init --config $CFG
 ```
 
 Notes
@@ -45,7 +45,7 @@ Notes
 ## fix/ starter files
 
 `templates/<model>/fix/` holds the files of `M{ID}/fix/` that are not specific
-to a mesh. `stofs-ak --new-project` copies them, and `stofs-ak --check-fix`
+to a mesh. `coho --new-project` copies them, and `coho --check-fix`
 reports which ones you edited. They are taken from the validated reference
 runs; `ufs_schism_ww3` only stores what differs from `ufs_schism` (the rest is
 looked up there).

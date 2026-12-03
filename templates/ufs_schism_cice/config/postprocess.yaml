@@ -2,7 +2,7 @@
 # postprocess.yaml — Phase 5 post-processing settings
 # =============================================================================
 # Copied into your project's config/ directory. Loaded automatically by
-# workflow.core.config.load_config (optional file).
+# coho.core.config.load_config (optional file).
 
 # Depth isobaths (metres) overlaid on ALL plots (diagnostics, field GIFs,
 # SST comparison). Extracted from the mesh 'depth' in out2d/hgrid.
