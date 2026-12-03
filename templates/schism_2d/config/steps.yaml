@@ -52,3 +52,5 @@ download_coops:  true   # DTN: CO-OPS obs (water level, pressure, wind) for fix/
 download_ndbc:   true   # DTN: NDBC obs (pressure, wind) for fix/station.in
 plot_outputs:    true   # Field GIFs (water level, depth-averaged velocity, wind) -> P{ID}
 station_skill:   true   # Obs vs model staout time series + skill_metrics.csv -> P{ID}
+plot_river_flow: true   # Interactive: river source maps over the whole run (max/min/mean
+                         # discharge and their dates, % dry) -> P{ID}/P{ID}_river_flow/

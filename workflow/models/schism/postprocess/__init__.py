@@ -129,6 +129,18 @@ def postprocess_phase(cfg: dict, config_dir,
         print("[SKIP] station_skill")
 
     # ----------------------------------------------------------------
+    # plot_river_flow (interactive)
+    # ----------------------------------------------------------------
+    if enabled("plot_river_flow"):
+        print("[STEP] plot_river_flow")
+        from workflow.models.schism.postprocess.river_flow import (
+            run_plot_river_flow,
+        )
+        run_plot_river_flow(cfg, config_dir)
+    else:
+        print("[SKIP] plot_river_flow")
+
+    # ----------------------------------------------------------------
     # collocate_argo
     # ocstrack is in swf_main so this works without env switching.
     # ----------------------------------------------------------------

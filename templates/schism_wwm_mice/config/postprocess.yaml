@@ -399,3 +399,14 @@ altimetry_scatter_time_delta_vmax: 1800
 # Distance delta colorbar upper limit in KM.
 # null = 98th percentile of the filtered data.
 altimetry_scatter_dist_delta_vmax: null
+
+# -----------------------------------------------------------------------------
+# plot_river_flow: river source maps over the whole run (one figure each:
+# max / min / mean prescribed discharge, dates of max and min, % of time the
+# source element was dry). Same boundaries, isobaths, padding and plot_zooms
+# as the field plots; background = mesh elevation in grey.
+# -----------------------------------------------------------------------------
+river_flow_cmap: RdYlBu_r            # blue (low) -> red (high), all maps
+river_flow_background_lim: [-200, 50] # elevation range of the grey background (m)
+river_flow_marker_size: 28
+river_flow_dpi: 200

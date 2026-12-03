@@ -91,6 +91,8 @@ plot_outputs:    true   # Full-run field GIFs -> P{ID} (SLURM: parallel frames +
 compare_sst:     true   # Model vs satellite SST GIF -> P{ID} (needs download_sst first)
 station_skill:   true   # Interactive: CO-OPS/NDBC obs vs model staout_* time-series
                          # plots + skill_metrics.csv -> P{ID} (needs download_coops/ndbc first)
+plot_river_flow: true   # Interactive: river source maps over the whole run (max/min/mean
+                         # discharge and their dates, % dry) -> P{ID}/P{ID}_river_flow/
 collocate_argo:  true   # Interactive: OCSTrack 3-D collocation of SCHISM T/S profiles
                          # vs Argo floats -> P{ID}/P{ID}_collocate_argo/ (needs download_argo)
 plot_argo:       true   # Interactive: Argo diagnostic plots (location map, skill

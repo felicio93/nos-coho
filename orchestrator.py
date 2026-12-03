@@ -148,6 +148,7 @@ BUILD_STEPS       = {"build_executables"}
 RUN_PHASE_STEPS   = {"setup_run", "submit_run"}
 POSTPROCESS_STEPS = {
     "plot_outputs", "plot_outputs_ww3", "station_skill", "wave_skill",
+    "plot_river_flow",
     "download_coops", "download_ndbc", "compare_sst",
     "download_sst", "diag_run_plots",
     "download_argo", "collocate_argo", "plot_argo",

@@ -104,6 +104,8 @@ plot_outputs_ww3: true  # UFS-SCHISM+WW3 only: WW3 field GIFs from *.out_grd.ww3
 compare_sst:     true   # Model vs satellite SST GIF -> P{ID} (needs download_sst first)
 station_skill:   true   # Interactive: CO-OPS/NDBC obs vs model staout_* time-series
                          # plots + skill_metrics.csv -> P{ID} (needs download_coops/ndbc first)
+plot_river_flow: true   # Interactive: river source maps over the whole run (max/min/mean
+                         # discharge and their dates, % dry) -> P{ID}/P{ID}_river_flow/
 wave_skill:      true   # Interactive: NDBC wave obs (Hs, TM01/APD, DM) vs
                          # WWM (wwm_sta_*.nc) or WW3 (ww3.*_tab.nc).
                          # Needs download_ndbc first.
