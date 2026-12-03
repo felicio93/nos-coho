@@ -5,16 +5,29 @@ utils/compare_runs.py
 Side-by-side summary of several finished SCHISM runs (new I/O, out2d) on
 the same area, e.g. the 2D Norton Sound runs M31-M34.
 
-    maps        one GIF per variable (water level, depth-averaged U and V)
-                with one panel per run (2 x 2 for four runs), for the whole
-                mesh and for each plot_zooms box of the first run's
-                postprocess.yaml. Dry elements (dryFlagElement) are blank.
+    maps        one GIF per variable with one panel per run (2 x 2 for four
+                runs), for the whole mesh and for each plot_zooms box of the
+                first run's postprocess.yaml. Dry elements (dryFlagElement)
+                are blank. Default variables: water level and depth-averaged
+                U and V; --vars takes any plot_outputs_vars entry of the first
+                run's postprocess.yaml (3D ones at their layer, e.g. surface
+                temperature), with its colour range unless --range is given.
+                --max-mb thins the frames of a GIF evenly until it fits.
     timeseries  water level at every CO-OPS WL station of the first run's
                 station.in: the observation and one line per run, with
                 bias / RMSE / R^2 in the legend, plus a skill CSV.
+    fixmaps     the start-up diagnostic maps (D{id}/D{id}_fix/*.jpg of
+                inspect_mesh) tiled one panel per run.
+    argo        the Argo profile matrix and skill histograms of plot_argo with
+                one colour per run, on the profiles all runs collocated
+                (P{id}/P{id}_collocate_argo/collocated_{var}[_clean].nc).
 
     python utils/compare_runs.py maps --root $R --runs 31 32 33 34 --out DIR
+    python utils/compare_runs.py maps --root $R --runs 70 71 72 74 --out DIR \
+        --vars temperature salinity verticalVelocity --every-hours 24 --max-mb 10
     python utils/compare_runs.py timeseries --root $R --runs 31 32 33 34 --out DIR
+    python utils/compare_runs.py fixmaps --root $R --runs 70 71 72 74 --out DIR
+    python utils/compare_runs.py argo --root $R --runs 70 71 72 74 --out DIR
 
 Run directories are found as $R/M{id}/R{id}/R{id}_*/outputs; observations
 in $R/M{id}/obs/coops of the first run that has them. The project configs
@@ -37,6 +50,59 @@ MAP_VARS = {
     "depthAverageVelX": ("Depth-avg velocity X (m/s)", "vel"),
     "depthAverageVelY": ("Depth-avg velocity Y (m/s)", "vel"),
 }
+
+
+def _var_specs(names, pp, a) -> dict:
+    """{var: {label, cmap, vmin, vmax, prefix, layer}}: the default out2d
+    variables (ranges from --elev-lim / --vel-lim), anything else from the
+    first run's plot_outputs_vars; --range NAME=LO,HI overrides."""
+    entries = {e.get("var_name"): e for e in (pp.get("plot_outputs_vars") or [])
+               if isinstance(e, dict)}
+    ranges = {}
+    for r in a.range or []:
+        try:
+            k, v = r.split("=", 1)
+            lo, hi = (float(x) for x in v.split(","))
+        except ValueError:
+            sys.exit(f"ERROR: --range {r}: use NAME=LO,HI")
+        ranges[k] = (lo, hi)
+    lims = {"elev": (-a.elev_lim, a.elev_lim), "vel": (-a.vel_lim, a.vel_lim)}
+    specs = {}
+    for n in names:
+        if n in entries:
+            e = entries[n]
+            layer = e.get("layer", "surface") if e.get("is_3d") else None
+            if layer == "surface":
+                layer = -1
+            elif layer is not None and not isinstance(layer, int):
+                sys.exit(f"ERROR: {n}: layer {layer!r} not supported here "
+                         f"(surface or an integer level index)")
+            specs[n] = {"label": e.get("label", n), "cmap": e.get("cmap", "jet"),
+                        "vmin": e.get("vmin"), "vmax": e.get("vmax"),
+                        "prefix": e.get("file_prefix") or "out2d",
+                        "layer": layer}
+        elif n in MAP_VARS:
+            label, kind = MAP_VARS[n]
+            specs[n] = {"label": label, "cmap": "RdBu_r",
+                        "vmin": lims[kind][0], "vmax": lims[kind][1],
+                        "prefix": "out2d", "layer": None}
+        else:
+            sys.exit(f"ERROR: {n} is not in the first run's plot_outputs_vars "
+                     f"(postprocess.yaml) nor one of {sorted(MAP_VARS)}")
+        if n in ranges:
+            specs[n]["vmin"], specs[n]["vmax"] = ranges[n]
+        if specs[n]["vmin"] is None or specs[n]["vmax"] is None:
+            sys.exit(f"ERROR: {n} has no vmin/vmax in postprocess.yaml; "
+                     f"give --range {n}=LO,HI")
+    return specs
+
+
+def _var_path(out2d_path: str, prefix: str) -> str:
+    """The <prefix>_N.nc next to out2d_N.nc (same stack number)."""
+    if prefix == "out2d":
+        return out2d_path
+    p = Path(out2d_path)
+    return str(p.with_name(f"{prefix}_{pc.stack_number(p)}.nc"))
 
 
 # =============================================================================
@@ -128,18 +194,22 @@ def _init_worker(root, pids, first_ncs, extents):
                 m["x"], m["y"], m["tris"][sel]))
 
 
-def _read(path, var, idx):
+def _read(path, var, idx, layer=None):
     import numpy as np
     import netCDF4
     ds = _W["files"].get(path)
     if ds is None:
+        if not Path(path).exists():
+            return None
         ds = _W["files"][path] = netCDF4.Dataset(path)
     if var not in ds.variables:
         return None
-    return np.ma.filled(ds.variables[var][idx], np.nan).astype("f8")
+    v = ds.variables[var]
+    data = v[idx, :, layer] if (layer is not None and v.ndim == 3) else v[idx]
+    return np.ma.filled(data, np.nan).astype("f8")
 
 
-def _draw_frame(task, labels, extents, lims, dpi):
+def _draw_frame(task, labels, extents, specs, dpi):
     """One JPEG: the panels of all runs for one variable, extent, time."""
     import numpy as np
     import matplotlib
@@ -158,21 +228,21 @@ def _draw_frame(task, labels, extents, lims, dpi):
     ph = float(np.clip(pw * (y1 - y0) / max(x1 - x0, 1e-6), 1.8, 7.0))
     fig, axes = plt.subplots(nrow, ncol, figsize=(pw * ncol + 1.2, ph * nrow + 0.8),
                              constrained_layout=True, squeeze=False)
-    label, kind = MAP_VARS[var]
-    vmin, vmax = lims[kind]
+    sp = specs[var]
+    label, vmin, vmax = sp["label"], sp["vmin"], sp["vmax"]
     pcm = None
     for r, (path, idx) in enumerate(locs):
         ax = axes.flat[r]
         m = _W["meshes"][r]
         sel, tri = _W["sub"][(r, ext_name)]
-        vals = _read(path, var, idx)
+        vals = _read(_var_path(path, sp["prefix"]), var, idx, sp["layer"])
         if vals is not None and len(sel):
             dry = _read(path, "dryFlagElement", idx)
             mask = (pc.expand_elem_values(dry, m["is_tri"])[sel] > 0.5
                     if dry is not None else np.zeros(len(sel), bool))
             tri.set_mask(mask)
             pcm = ax.tripcolor(tri, vals[:len(m["x"])], shading="flat",
-                               cmap="RdBu_r", vmin=vmin, vmax=vmax,
+                               cmap=sp["cmap"], vmin=vmin, vmax=vmax,
                                rasterized=True)
         else:
             ax.text(0.5, 0.5, f"{var} not in output", ha="center",
@@ -236,11 +306,16 @@ def run_maps(a):
     first_ncs = [index[r][times[0]][0] for r in range(len(pids))]
     meshes = [pc.load_mesh(Path(f)) for f in first_ncs]
     extents = _extents([{"x": m[0], "y": m[1]} for m in meshes], zooms, pad)
-    lims = {"elev": (-a.elev_lim, a.elev_lim), "vel": (-a.vel_lim, a.vel_lim)}
+    specs = _var_specs(a.vars or list(MAP_VARS), pp, a)
+    for v, sp in specs.items():
+        lay = "" if sp["layer"] is None else (
+            "  surface layer" if sp["layer"] == -1 else f"  level {sp['layer']}")
+        print(f"  {v}: {sp['prefix']}_N.nc{lay}, {sp['cmap']} "
+              f"{sp['vmin']:g} .. {sp['vmax']:g}")
 
     out = Path(a.out)
     tasks = []
-    for var in MAP_VARS:
+    for var in specs:
         for ext_name, _ in extents:
             fdir = out / "frames" / f"{var}_{ext_name}"
             fdir.mkdir(parents=True, exist_ok=True)
@@ -250,9 +325,9 @@ def run_maps(a):
                               [ix[t] for ix in index],
                               str(fdir / f"{stamp}.jpg")))
     print(f"Drawing {len(tasks)} frames on {a.workers} worker(s) "
-          f"({len(MAP_VARS)} variables x {len(extents)} extents: "
+          f"({len(specs)} variables x {len(extents)} extents: "
           f"{', '.join(e for e, _ in extents)})...")
-    draw = partial(_draw_frame, labels=labels, extents=extents, lims=lims,
+    draw = partial(_draw_frame, labels=labels, extents=extents, specs=specs,
                    dpi=a.dpi)
     with get_context("fork").Pool(
             a.workers, initializer=_init_worker,
@@ -261,11 +336,48 @@ def run_maps(a):
             if k % 100 == 0 or k == len(tasks):
                 print(f"  {k}/{len(tasks)} frames", flush=True)
 
-    for var in MAP_VARS:
+    for var in specs:
         for ext_name, _ in extents:
             fdir = out / "frames" / f"{var}_{ext_name}"
-            pc.assemble_gif(sorted(fdir.glob("*.jpg")),
-                            out / f"{var}_{ext_name}.gif", fps=a.fps)
+            frames = sorted(fdir.glob("*.jpg"))
+            if a.max_mb:
+                _assemble_limited(frames, out / f"{var}_{ext_name}.gif",
+                                  a.fps, a.max_mb)
+            else:
+                pc.assemble_gif(frames, out / f"{var}_{ext_name}.gif",
+                                fps=a.fps)
+
+
+def _assemble_limited(frames, gif: Path, fps: int, max_mb: float):
+    """GIF of evenly spaced frames, as many as fit in max_mb (first and
+    last frame always kept)."""
+    import numpy as np
+    from PIL import Image
+    frames = [str(f) for f in frames]
+    if not frames:
+        print(f"  No frames for {gif.name}; skipping GIF.")
+        return
+    cache = {}
+
+    def img(f):
+        if f not in cache:
+            cache[f] = Image.open(f).convert("RGB").quantize(
+                colors=256, method=Image.Quantize.MEDIANCUT,
+                dither=Image.Dither.NONE)
+        return cache[f]
+
+    n = len(frames)
+    keep = n
+    while True:
+        idx = np.unique(np.round(np.linspace(0, n - 1, keep)).astype(int))
+        sel = [img(frames[i]) for i in idx]
+        sel[0].save(gif, save_all=True, append_images=sel[1:],
+                    duration=int(1000 / max(fps, 1)), loop=0, optimize=True)
+        mb = gif.stat().st_size / 1e6
+        if mb <= max_mb or len(idx) <= 2:
+            break
+        keep = max(2, int(len(idx) * max_mb / mb * 0.95))
+    print(f"  GIF: {gif}  ({len(idx)} of {n} frames, {mb:.1f} MB)")
 
 
 # =============================================================================
@@ -406,13 +518,251 @@ def run_timeseries(a):
 
 
 # =============================================================================
+# fixmaps
+# =============================================================================
+
+def run_fixmaps(a):
+    """D{id}/D{id}_fix/<name>.jpg of every run, one panel per run."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import matplotlib.image as mpimg
+
+    root, pids = Path(a.root), [str(p) for p in a.runs]
+    labels = a.labels or [f"M{p}" for p in pids]
+    dirs = [_mdir(root, p) / f"D{p}" / f"D{p}_fix" for p in pids]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    names = sorted(f.name for f in dirs[0].glob("*.jpg"))
+    if not names:
+        sys.exit(f"ERROR: no .jpg in {dirs[0]} (run inspect_mesh first)")
+    n = len(pids)
+    ncol = 2 if n > 1 else 1
+    nrow = (n + ncol - 1) // ncol
+    for name in names:
+        files = [d / name for d in dirs]
+        imgs = [mpimg.imread(str(f)) if f.exists() else None for f in files]
+        ref = next(i for i in imgs if i is not None)
+        h, w = ref.shape[:2]
+        pw = a.panel_width
+        fig, axes = plt.subplots(nrow, ncol, squeeze=False,
+                                 figsize=(pw * ncol, pw * h / w * nrow + 0.4 * nrow),
+                                 constrained_layout=True)
+        for k, ax in enumerate(axes.flat):
+            ax.axis("off")
+            if k >= n:
+                continue
+            if imgs[k] is None:
+                ax.text(0.5, 0.5, f"{name}\nnot found", ha="center",
+                        va="center", transform=ax.transAxes)
+            else:
+                ax.imshow(imgs[k])
+            ax.set_title(labels[k], fontsize=12, fontweight="bold")
+        f = out / f"fix_{Path(name).stem}.jpg"
+        fig.savefig(f, dpi=a.dpi, format="jpeg", pil_kwargs={"quality": 88})
+        plt.close(fig)
+        miss = [labels[k] for k, i in enumerate(imgs) if i is None]
+        print(f"  Written: {f}" + (f"  (missing in {', '.join(miss)})"
+                                   if miss else ""))
+
+
+# =============================================================================
+# argo
+# =============================================================================
+
+def _argo_ds(root: Path, pid: str, var: str):
+    import xarray as xr
+    d = _mdir(root, pid) / f"P{pid}" / f"P{pid}_collocate_argo"
+    for name in (f"collocated_{var}_clean.nc", f"collocated_{var}.nc"):
+        f = d / name
+        if f.exists() and f.stat().st_size > 0:
+            return xr.open_dataset(str(f)), f
+    return None, None
+
+
+def _argo_keys(ds):
+    """One key per profile: time to the minute and position to 1e-4 deg."""
+    import numpy as np
+    t = ds["time"].values.astype("datetime64[m]").astype("int64")
+    lo = np.round(ds["lon"].values.astype("f8") % 360, 4)
+    la = np.round(ds["lat"].values.astype("f8"), 4)
+    return [(int(a), float(b), float(c)) for a, b, c in zip(t, lo, la)]
+
+
+def run_argo(a):
+    import numpy as np
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import LineCollection
+    from workflow.models.schism.postprocess.argo_plots import (
+        VAR_META, _interp_profile, _compute_profile_metrics, _depth_pos)
+
+    root, pids = Path(a.root), [str(p) for p in a.runs]
+    labels = a.labels or [f"M{p}" for p in pids]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    colors = plt.get_cmap("tab10").colors
+    max_depth = a.max_depth
+    for var in a.argo_vars:
+        meta = VAR_META[var]
+        got = [_argo_ds(root, p, var) for p in pids]
+        if any(ds is None for ds, _ in got):
+            miss = [f"M{p}" for p, (ds, _) in zip(pids, got) if ds is None]
+            print(f"  {var}: no collocated file for {', '.join(miss)}; skipped")
+            continue
+        keys = [_argo_keys(ds) for ds, _ in got]
+        common = set(keys[0]).intersection(*map(set, keys[1:]))
+        if not common:
+            print(f"  {var}: no profile common to all runs; skipped")
+            continue
+        order = sorted(common)
+        sel = []
+        for k in keys:
+            pos = {}
+            for i, key in enumerate(k):
+                pos.setdefault(key, i)
+            sel.append([pos[key] for key in order])
+        print(f"  {var}: " + ", ".join(
+            f"M{p} {len(k)}" for p, k in zip(pids, keys))
+            + f" profiles; {len(order)} common to all runs used")
+
+        ds0 = got[0][0]
+        obs = ds0[meta["obs_var"]].values[sel[0]]
+        dep = _depth_pos(ds0["depth"].values[sel[0]])
+        mods, deps = [], []
+        for (ds, _), s_ in zip(got, sel):
+            mods.append(ds[meta["mod_var"]].values[s_])
+            deps.append(_depth_pos(ds["depth"].values[s_]))
+
+        step = 5.0
+        zc = np.arange(0, max_depth + step, step)
+        obs_i = np.array([_interp_profile(dep[i], obs[i], zc)
+                          for i in range(len(order))])
+        stats = []
+        for m, d in zip(mods, deps):
+            mod_i = np.array([_interp_profile(d[i], m[i], zc)
+                              for i in range(len(order))])
+            err = mod_i - obs_i
+            stats.append({"mod_i": mod_i,
+                          "bias": np.nanmean(err, axis=0),
+                          "std": np.nanstd(err, axis=0),
+                          "rmse": np.sqrt(np.nanmean(err ** 2, axis=0)),
+                          "n": np.sum(~np.isnan(err), axis=0)})
+
+        # ---- profile matrix --------------------------------------------------
+        ok = obs[(~np.isnan(obs)) & (dep <= max_depth)]
+        xlo, xhi = (np.percentile(ok, 1), np.percentile(ok, 99)) if ok.size \
+            else (None, None)
+        fig, axs = plt.subplots(2, 2, figsize=(12, 10), sharey=True,
+                                constrained_layout=True)
+        ax_o, ax_m, ax_b, ax_r = axs.flat
+        lines = []
+        for i in range(len(order)):
+            mk = ~np.isnan(obs[i]) & (dep[i] <= max_depth)
+            if mk.sum() >= 2:
+                lines.append(np.column_stack((obs[i][mk], dep[i][mk])))
+        ax_o.add_collection(LineCollection(lines, colors="gray", alpha=0.15,
+                                           linewidths=0.8))
+        obs_mean = np.nanmean(obs_i, axis=0)
+        ax_o.plot(obs_mean, zc, color="k", lw=2, label="Argo mean")
+        ax_o.set_title(f"Argo Observations (n = {len(lines)})",
+                       fontweight="bold")
+        ax_m.plot(obs_mean, zc, color="k", lw=2, ls="--", label="Argo mean")
+        for k, st in enumerate(stats):
+            c = colors[k % 10]
+            ax_m.plot(np.nanmean(st["mod_i"], axis=0), zc, color=c, lw=2,
+                      label=labels[k])
+            has = st["n"] > 0
+            ax_b.plot(st["bias"][has], zc[has], color=c, lw=2, label=labels[k])
+            ax_b.fill_betweenx(zc[has], (st["bias"] - st["std"])[has],
+                               (st["bias"] + st["std"])[has], color=c,
+                               alpha=0.08)
+            ax_r.plot(st["rmse"][has], zc[has], color=c, lw=2, label=labels[k])
+        ax_m.set_title("Mean profile: models vs Argo", fontweight="bold")
+        ax_b.axvline(0, color="k", lw=1.2)
+        ax_b.set_title("Mean Bias (Model - Obs), shading +-1 std",
+                       fontweight="bold")
+        ax_r.set_title("RMSE", fontweight="bold")
+        unit = meta["unit"]
+        for ax, xl in ((ax_o, f"{meta['label']} ({unit})"),
+                       (ax_m, f"{meta['label']} ({unit})"),
+                       (ax_b, f"Bias ({unit})"), (ax_r, f"RMSE ({unit})")):
+            ax.set_xlabel(xl)
+            ax.grid(True, ls="--", alpha=0.4)
+            ax.legend(loc="lower right", fontsize=9)
+        if xlo is not None:
+            ax_o.set_xlim(xlo, xhi)
+            ax_m.set_xlim(xlo, xhi)
+        ax_r.set_xlim(left=0)
+        for ax in (ax_o, ax_b):
+            ax.set_ylabel("Depth (m)")
+        ax_o.set_ylim(max_depth, 0)
+        for ax, letter in zip(axs.flat, "abcd"):
+            ax.text(0.04, 0.97, f"{letter})", transform=ax.transAxes,
+                    va="top", fontweight="bold", fontsize=13,
+                    bbox=dict(facecolor="white", alpha=0.85, edgecolor="none"))
+        fig.suptitle(f"SCHISM vs Argo - {meta['label']}  |  Depth <= "
+                     f"{max_depth:.0f} m  |  {len(order)} common profiles",
+                     fontweight="bold")
+        f = out / f"argo_profiles_{var}.jpg"
+        fig.savefig(f, dpi=a.dpi, format="jpeg", pil_kwargs={"quality": 90})
+        plt.close(fig)
+        print(f"  Written: {f}")
+
+        # ---- skill histograms -------------------------------------------------
+        per = []
+        for m, d in zip(mods, deps):
+            r2, bias, rmse, _ = _compute_profile_metrics(obs, m, d, max_depth)
+            per.append((np.array(r2, float), np.array(bias, float),
+                        np.array(rmse, float)))
+        allb = np.concatenate([p_[1] for p_ in per])
+        allr = np.concatenate([p_[2] for p_ in per])
+        bl = float(np.ceil(np.nanpercentile(np.abs(allb), 99) / 0.5) * 0.5) \
+            if allb.size else 1.0
+        rl = float(np.ceil(np.nanpercentile(allr, 99) / 0.5) * 0.5) \
+            if allr.size else 1.0
+        fig, axs = plt.subplots(1, 3, figsize=(16, 5), constrained_layout=True)
+        for j, (title, rng) in enumerate((("R$^2$ (Pearson)", (0, 1)),
+                                          (f"Mean Bias ({unit})",
+                                           (-max(bl, 0.1), max(bl, 0.1))),
+                                          (f"RMSE ({unit})",
+                                           (0, max(rl, 0.1))))):
+            ax = axs[j]
+            for k, p_ in enumerate(per):
+                v = p_[j][np.isfinite(p_[j])]
+                if not v.size:
+                    continue
+                c = colors[k % 10]
+                ax.hist(v, bins=40, range=rng, histtype="step", lw=1.8,
+                        color=c, label=f"{labels[k]}  median {np.median(v):.2f}")
+                ax.axvline(np.median(v), color=c, ls="--", lw=1.4)
+            ax.set_xlim(rng)
+            ax.set_xlabel(title, fontweight="bold")
+            ax.set_ylabel("Number of profiles")
+            ax.grid(True, ls="--", alpha=0.5)
+            ax.legend(fontsize=9)
+            ax.text(0.04, 0.97, f"{'abc'[j]})", transform=ax.transAxes,
+                    va="top", fontweight="bold", fontsize=13)
+        fig.suptitle(f"{meta['label']} profile skill  |  Depth <= "
+                     f"{max_depth:.0f} m  |  {len(order)} common profiles",
+                     fontweight="bold")
+        f = out / f"argo_skill_histograms_{var}.jpg"
+        fig.savefig(f, dpi=a.dpi, format="jpeg", pil_kwargs={"quality": 90})
+        plt.close(fig)
+        print(f"  Written: {f}")
+        for ds, _ in got:
+            ds.close()
+
+
+# =============================================================================
 # CLI
 # =============================================================================
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("maps", "timeseries"):
+    for name in ("maps", "timeseries", "fixmaps", "argo"):
         p = sub.add_parser(name)
         p.add_argument("--root", required=True,
                        help="folder holding the M{id} projects")
@@ -421,9 +771,17 @@ def main(argv=None):
         p.add_argument("--labels", nargs="+",
                        help="one label per run (default M{id})")
         p.add_argument("--out", required=True, help="output folder")
-        p.add_argument("--start", help="YYYY-MM-DD (default: whole run)")
-        p.add_argument("--end", help="YYYY-MM-DD, inclusive")
+        if name in ("maps", "timeseries"):
+            p.add_argument("--start", help="YYYY-MM-DD (default: whole run)")
+            p.add_argument("--end", help="YYYY-MM-DD, inclusive")
     m = sub.choices["maps"]
+    m.add_argument("--vars", nargs="+",
+                   help="variables (default: elevation, depthAverageVelX/Y); "
+                        "others from the first run's plot_outputs_vars")
+    m.add_argument("--range", nargs="+",
+                   help="colour range overrides, NAME=LO,HI")
+    m.add_argument("--max-mb", type=float, default=None,
+                   help="largest GIF size: frames are thinned evenly to fit")
     m.add_argument("--every-hours", type=int, default=None,
                    help="frame cadence (default plot_outputs_every_hours)")
     m.add_argument("--elev-lim", type=float, default=1.5,
@@ -437,10 +795,21 @@ def main(argv=None):
     m.add_argument("--fps", type=int, default=4)
     sub.choices["timeseries"].add_argument(
         "--resample", default="1h", help="interval for the skill metrics")
+    f = sub.choices["fixmaps"]
+    f.add_argument("--panel-width", type=float, default=7.0,
+                   help="width of one panel (inches)")
+    f.add_argument("--dpi", type=int, default=130)
+    g = sub.choices["argo"]
+    g.add_argument("--argo-vars", nargs="+", default=["temperature", "salinity"],
+                   choices=["temperature", "salinity"])
+    g.add_argument("--max-depth", type=float, default=300.0,
+                   help="deepest level in the plots and skill (m)")
+    g.add_argument("--dpi", type=int, default=150)
     a = ap.parse_args(argv)
     if a.labels and len(a.labels) != len(a.runs):
         ap.error("--labels needs one label per run")
-    run_maps(a) if a.cmd == "maps" else run_timeseries(a)
+    {"maps": run_maps, "timeseries": run_timeseries,
+     "fixmaps": run_fixmaps, "argo": run_argo}[a.cmd](a)
 
 
 if __name__ == "__main__":
