@@ -13,9 +13,11 @@ the same area, e.g. the 2D Norton Sound runs M31-M34.
                 run's postprocess.yaml (3D ones at their layer, e.g. surface
                 temperature), with its colour range unless --range is given.
                 --max-mb thins the frames of a GIF evenly until it fits.
-    timeseries  water level at every CO-OPS WL station of the first run's
-                station.in: the observation and one line per run, with
-                bias / RMSE / R^2 in the legend, plus a skill CSV.
+    timeseries  water level (CO-OPS) and water temperature (CO-OPS and NDBC,
+                at the station's sensor depth as in station_skill) at every
+                station of the first run's station.in: the observation and
+                one line per run, bias / RMSE / R^2 in the legend, one y range
+                per variable over all stations, plus a skill CSV per variable.
     fixmaps     the start-up diagnostic maps (D{id}/D{id}_fix/*.jpg of
                 inspect_mesh) tiled one panel per run.
     argo        the Argo profile matrix and skill histograms of plot_argo with
@@ -397,14 +399,15 @@ def _param_start(param_nml: Path):
             + pd.to_timedelta(get["start_hour"], unit="h"))
 
 
-def _model_wl(root: Path, pid: str, column: int):
-    """Water level (staout 1) of station.in line `column`, all groups."""
+def _model_sta(root: Path, pid: str, column: int, staout: int):
+    """Station output staout_<staout> of station.in line `column`, all
+    groups joined (first group wins where they overlap)."""
     import numpy as np
     import pandas as pd
     from workflow.models.schism.postprocess.station_skill import _read_staout
     parts = []
     for rdir in _run_dirs(root, pid):
-        got = _read_staout(rdir / "outputs", 1)
+        got = _read_staout(rdir / "outputs", staout)
         pn = rdir / "param.nml"
         if not pn.exists():
             gid = rdir.name.split("_", 1)[1]
@@ -412,6 +415,8 @@ def _model_wl(root: Path, pid: str, column: int):
         if got is None or not pn.exists():
             continue
         secs, vals = got
+        if column > vals.shape[1]:
+            continue
         ok = ~np.isnan(secs)
         base = _param_start(pn)
         parts.append(pd.Series(vals[ok, column - 1],
@@ -419,102 +424,145 @@ def _model_wl(root: Path, pid: str, column: int):
     if not parts:
         return None
     s = pd.concat(parts).sort_index()
-    return s[~s.index.duplicated(keep="first")]
+    s = s[~s.index.duplicated(keep="first")]
+    return s.where(s > -9000)                  # SCHISM fill for dry/absent
 
 
-def _obs_wl(root: Path, pids: list, sid: str):
-    import pandas as pd
-    for pid in pids:
-        files = sorted((_mdir(root, pid) / "obs" / "coops").glob(
-            f"{sid}_water_level_*.csv"))
-        parts = [pd.read_csv(f) for f in files if f.stat().st_size > 0]
-        if not parts:
-            continue
-        df = pd.concat(parts, ignore_index=True)
-        if "t" not in df.columns or "v" not in df.columns:
-            continue
-        s = pd.Series(pd.to_numeric(df["v"], errors="coerce").to_numpy(),
-                      index=pd.to_datetime(df["t"], errors="coerce"))
-        s = s[s.index.notna()].dropna().sort_index()
-        s.index = s.index.tz_localize(None)
-        return s[~s.index.duplicated(keep="first")], pid
-    return None, None
+# token used by station_skill, staout file, label, unit, file stem
+TS_VARS = {
+    "wl":   ("WL",   1, "Water level",       "m",  "wl"),
+    "temp": ("TEMP", 5, "Water temperature", "°C", "temp"),
+}
+
+
+def _ts_entry(sta_lookup, sid, tok):
+    from workflow.models.schism.postprocess.station_skill import (
+        _station_for_var)
+    return _station_for_var(tok, sid, sta_lookup)
 
 
 def run_timeseries(a):
+    import numpy as np
     import pandas as pd
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import matplotlib.dates as mdates
     from workflow.core.station_parser import parse_station_in
-    from workflow.models.schism.postprocess.station_skill import _metrics
+    from workflow.models.schism.postprocess.station_skill import (
+        _metrics, _build_station_lookup, _obs_for_variable, _depth_label,
+        _shared_ylims)
 
     root, pids = Path(a.root), [str(p) for p in a.runs]
     labels = a.labels or [f"M{p}" for p in pids]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    sta = parse_station_in(_mdir(root, pids[0]) / "fix" / "station.in")
-    wl = [s for s in sta if s["source"] == "CO-OPS" and s["depth"] == 0.0
-          and {"WL", "ELEV"} & {v.upper() for v in s["vars"]}]
-    if not wl:
-        sys.exit("ERROR: no CO-OPS WL station (z=0) in the first run's "
-                 "fix/station.in")
+    stas = {p: parse_station_in(_mdir(root, p) / "fix" / "station.in")
+            for p in pids}
+    lookups = {p: _build_station_lookup(stas[p]) for p in pids}
     colors = plt.get_cmap("tab10").colors
-    rows = []
-    for s in wl:
-        obs, obs_pid = _obs_wl(root, pids, s["station_id"])
-        mods = [_model_wl(root, p, s["line_index"]) for p in pids]
-        if all(m is None for m in mods):
-            print(f"  {s['station_id']} {s['name']}: no model output, skipped")
-            continue
-        t0 = pd.Timestamp(a.start) if a.start else min(
-            m.index[0] for m in mods if m is not None)
-        t1 = (pd.Timestamp(a.end) + pd.Timedelta(days=1)) if a.end else max(
-            m.index[-1] for m in mods if m is not None)
 
-        fig, ax = plt.subplots(figsize=(15, 4.5), constrained_layout=True)
-        if obs is not None:
-            o = obs.loc[t0:t1]
-            ax.plot(o.index, o.values, color="k", lw=1.2, label="Observed")
-        else:
-            print(f"  {s['station_id']}: no CO-OPS water_level CSVs in any "
-                  f"M*/obs/coops; model lines only")
-        for k, (p, lab, m) in enumerate(zip(pids, labels, mods)):
-            if m is None:
+    for var in a.ts_vars:
+        tok, staout, vlabel, unit, stem = TS_VARS[var]
+        want = {"WL", "ELEV"} if var == "wl" else {"T", "TEMP"}
+        sources = ("CO-OPS",) if var == "wl" else ("CO-OPS", "NDBC")
+        sids = []
+        for s in stas[pids[0]]:
+            if (s["source"] in sources and s["station_id"] not in sids
+                    and want & {v.upper() for v in s["vars"]}):
+                sids.append(s["station_id"])
+        print(f"\n{vlabel}: {len(sids)} station(s) in M{pids[0]}'s station.in")
+        plots, rows = [], []
+        for sid in sids:
+            e0 = _ts_entry(lookups[pids[0]], sid, tok)
+            if e0 is None:
                 continue
-            m = m.loc[t0:t1]
-            txt = lab
+            mods = []
+            for p in pids:
+                e = _ts_entry(lookups[p], sid, tok)
+                mods.append(None if e is None else
+                            _model_sta(root, p, e["line_index"], staout))
+            have = [m for m in mods if m is not None and m.notna().any()]
+            if not have:
+                print(f"  {sid} {e0['name']}: no model output, skipped")
+                continue
+            t0 = pd.Timestamp(a.start) if a.start else min(m.index[0] for m in have)
+            t1 = (pd.Timestamp(a.end) + pd.Timedelta(days=1)) if a.end else \
+                max(m.index[-1] for m in have)
+            obs, obs_pid = None, None
+            for p in pids:
+                try:
+                    got = _obs_for_variable(
+                        e0["source"], tok, {"project_dir": str(root),
+                                            "project_id": p},
+                        sid, str(t0.date()), str(t1.date()))
+                except Exception:
+                    got = None
+                if got and got[0] == "single" and len(got[1]):
+                    obs, obs_pid = got[1].sort_index(), p
+                    obs = obs[~obs.index.duplicated(keep="first")]
+                    break
+            plots.append((var, {"sid": sid, "entry": e0, "obs": obs,
+                                "obs_pid": obs_pid, "mods": mods,
+                                "t0": t0, "t1": t1,
+                                "obs_vals": ([] if obs is None
+                                             else obs.loc[t0:t1].values),
+                                "mod_vals": np.concatenate(
+                                    [m.loc[t0:t1].dropna().values
+                                     for m in have])}))
+        lims = _shared_ylims(plots) if a.ylim == "global" else {}
+        for _, kw in plots:
+            sid, e0, obs, t0, t1 = (kw["sid"], kw["entry"], kw["obs"],
+                                    kw["t0"], kw["t1"])
+            fig, ax = plt.subplots(figsize=(15, 4.5), constrained_layout=True)
             if obs is not None:
-                got = _metrics(obs.loc[t0:t1], m, a.resample)
-                if got:
-                    n, _, bias, rmse, r2 = got
-                    txt += f"  (bias {bias:+.3f}, RMSE {rmse:.3f} m, R$^2$ {r2:.2f})"
-                    rows.append({"station_id": s["station_id"],
-                                 "name": s["name"], "run": f"M{p}",
-                                 "label": lab, "n": n, "bias_m": bias,
-                                 "rmse_m": rmse, "r2": r2})
-            ax.plot(m.index, m.values, color=colors[k % 10], lw=0.9,
-                    alpha=0.9, label=txt)
-        ax.set_xlim(t0, t1)
-        ax.set_ylabel("Water level (m)")
-        ax.set_title(f"{s['name']} ({s['station_id']}): water level, "
-                     f"observed vs models"
-                     + (f"  [obs from M{obs_pid}]" if obs_pid else ""),
-                     fontsize=11, fontweight="bold")
-        ax.grid(True, ls="--", color="gray", lw=0.5)
-        ax.legend(loc="upper left", fontsize=9, ncol=1)
-        loc = mdates.AutoDateLocator()
-        ax.xaxis.set_major_locator(loc)
-        ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
-        f = out / f"wl_{s['station_id']}.jpg"
-        fig.savefig(f, dpi=150)
-        plt.close(fig)
-        print(f"  Written: {f}")
-    if rows:
-        f = out / "wl_skill.csv"
-        pd.DataFrame(rows).to_csv(f, index=False, float_format="%.4f")
-        print(f"  Written: {f}")
+                o = obs.loc[t0:t1]
+                ax.plot(o.index, o.values, color="k", lw=1.2, label="Observed")
+            for k, (p, lab, m) in enumerate(zip(pids, labels, kw["mods"])):
+                if m is None:
+                    continue
+                m = m.loc[t0:t1]
+                txt = lab
+                if obs is not None:
+                    got = _metrics(obs.loc[t0:t1], m.dropna(), a.resample)
+                    if got:
+                        n, _, bias, rmse, r2 = got
+                        txt += (f"  (bias {bias:+.3f}, RMSE {rmse:.3f} {unit}, "
+                                f"R$^2$ {r2:.2f})")
+                        rows.append({"station_id": sid, "name": e0["name"],
+                                     "source": e0["source"],
+                                     "depth_m": e0["depth"], "run": f"M{p}",
+                                     "label": lab, "n": n, "bias": bias,
+                                     "rmse": rmse, "r2": r2})
+                ax.plot(m.index, m.values, color=colors[k % 10], lw=0.9,
+                        alpha=0.9, label=txt)
+            ax.set_xlim(t0, t1)
+            if var in lims:
+                ax.set_ylim(*lims[var])
+            ax.set_ylabel(f"{vlabel} ({unit})")
+            where = "" if var == "wl" else f", {_depth_label(e0['depth'])}"
+            ax.set_title(f"{e0['name']} ({sid}, {e0['source']}{where}): "
+                         f"{vlabel.lower()}, observed vs models"
+                         + (f"  [obs from M{kw['obs_pid']}]" if kw["obs_pid"]
+                            else "  [no observations]"),
+                         fontsize=11, fontweight="bold")
+            ax.grid(True, ls="--", color="gray", lw=0.5)
+            ax.legend(loc="upper left", fontsize=9, ncol=1)
+            loc = mdates.AutoDateLocator()
+            ax.xaxis.set_major_locator(loc)
+            ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
+            f = out / f"{stem}_{sid}.jpg"
+            fig.savefig(f, dpi=150)
+            plt.close(fig)
+            print(f"  Written: {f}" + ("" if obs is not None
+                                       else "  (no observations)"))
+        if var in lims:
+            print(f"  shared y-axis for {vlabel.lower()}: "
+                  f"{lims[var][0]:.2f} .. {lims[var][1]:.2f} {unit}")
+        if rows:
+            f = out / f"{stem}_skill.csv"
+            pd.DataFrame(rows).to_csv(f, index=False, float_format="%.4f")
+            print(f"  Written: {f}")
 
 
 # =============================================================================
@@ -793,8 +841,14 @@ def main(argv=None):
     m.add_argument("--workers", type=int, default=8)
     m.add_argument("--dpi", type=int, default=110)
     m.add_argument("--fps", type=int, default=4)
-    sub.choices["timeseries"].add_argument(
-        "--resample", default="1h", help="interval for the skill metrics")
+    t = sub.choices["timeseries"]
+    t.add_argument("--resample", default="1h",
+                   help="interval for the skill metrics")
+    t.add_argument("--ts-vars", nargs="+", default=["wl", "temp"],
+                   choices=sorted(TS_VARS), help="variables (default both)")
+    t.add_argument("--ylim", default="global", choices=["global", "auto"],
+                   help="global: one y range per variable over all stations "
+                        "(as station_skill); auto: per figure")
     f = sub.choices["fixmaps"]
     f.add_argument("--panel-width", type=float, default=7.0,
                    help="width of one panel (inches)")
