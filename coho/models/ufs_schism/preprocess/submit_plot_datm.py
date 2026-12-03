@@ -79,7 +79,7 @@ def submit_plot_datm(cfg: dict, config_dir: Path,
         "LOGDIR":     str(logdir),
         "MANIFEST":   str(manifest),
         "PY":         env_python(cfg, "plot_datm",
-                                 default="swf_plot"),
+                                 default="coho_plot"),
         "SCRIPT":     "-m coho.diagnostics.plot_datm",
         "CONFIG_DIR": str(config_dir),
     }

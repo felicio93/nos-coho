@@ -2,7 +2,7 @@
 diagnostics/submit_plots.py
 ===========================
 Phase 2b launcher — submit SLURM job arrays (one task per group) that run
-coho.diagnostics.plot_hycom on compute nodes, using the swf_plot conda
+coho.diagnostics.plot_hycom on compute nodes, using the coho_plot conda
 environment (called by full interpreter path):
 
   submit_plotting_jobs        HYCOM debug GIFs from the aggregated stacks
@@ -61,7 +61,7 @@ def _submit_array(cfg: dict, config_dir: Path, *, step: str, sentinel: str,
     ngroups  = len(pending)
     manifest = write_manifest(pending, ddir / manifest_name)
 
-    py = env_python(cfg, step, default="swf_plot")
+    py = env_python(cfg, step, default="coho_plot")
 
     slurm = cfg.get("slurm", {})
     subs = {

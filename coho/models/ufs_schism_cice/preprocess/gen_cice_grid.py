@@ -380,7 +380,7 @@ def submit_gen_cice_grid(cfg: dict, config_dir: Path) -> str:
         "MEM":        slurm.get("gen_cice_grid_mem", "64G"),
         "WALLTIME":   slurm.get("gen_cice_grid_walltime", "01:00:00"),
         "LOGDIR":     str(logdir),
-        "PY":         env_python(cfg, "gen_cice_grid", default="swf_plot"),
+        "PY":         env_python(cfg, "gen_cice_grid", default="coho_plot"),
         "CONFIG_DIR": str(config_dir),
     }
     templates = Path(__file__).resolve().parents[1] / "templates" / "slurm"

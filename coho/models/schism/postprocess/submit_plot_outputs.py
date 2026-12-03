@@ -85,7 +85,7 @@ def submit_plot_outputs(cfg: dict, config_dir: Path) -> str:
             "MAILUSER":   slurm.get("mail_user", DEFAULT_MAIL_USER),
             "WORKDIR":    str(mdir),
             "LOGDIR":     str(logdir),
-            "PY":         env_python(cfg, "plot_outputs", default="swf_plot"),
+            "PY":         env_python(cfg, "plot_outputs", default="coho_plot"),
             "SCRIPT":     "-m coho.models.schism.postprocess.plot_outputs",
             "CONFIG_DIR": str(config_dir),
         }
@@ -140,7 +140,7 @@ def submit_plot_outputs(cfg: dict, config_dir: Path) -> str:
         "MAILUSER":   slurm.get("mail_user", DEFAULT_MAIL_USER),
         "WORKDIR":    str(mdir),
         "LOGDIR":     str(logdir),
-        "PY":         env_python(cfg, "plot_outputs", default="swf_plot"),
+        "PY":         env_python(cfg, "plot_outputs", default="coho_plot"),
         "SCRIPT":     "-m coho.models.schism.postprocess.plot_outputs",
         "CONFIG_DIR": str(config_dir),
     }

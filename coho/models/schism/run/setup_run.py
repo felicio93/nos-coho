@@ -279,7 +279,7 @@ def _render_diag_sbatch(cfg: dict, mdir: Path, rdir: Path,
         "MAILUSER":           slurm.get("mail_user",
                                         DEFAULT_MAIL_USER),
         "PY":                 env_python(cfg, "diag_run_plots",
-                                         default="swf_plot"),
+                                         default="coho_plot"),
         "SCRIPT":             (
             "-m coho.models.schism.postprocess.diag_run"),
         "CONFIG_DIR":         str(config_dir),

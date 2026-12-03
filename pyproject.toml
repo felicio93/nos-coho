@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 # Optional dependency groups. These mirror the conda environments the
-# workflow uses on Hercules (swf_main / swf_plot). They are declared here for
+# workflow uses on Hercules (coho_main / coho_plot). They are declared here for
 # documentation and for non-conda installs; on Hercules the conda envs remain
 # the source of truth (see coho/core/environment.py).
 [project.optional-dependencies]

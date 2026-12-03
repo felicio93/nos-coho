@@ -4,9 +4,9 @@ models/schism/postprocess
 Phase 5 — SCHISM post-processing.
 
 DTN-only steps skip gracefully when not on a DTN node.
-ocstrack is now in swf_main so download_argo and collocate_argo
+ocstrack is now in coho_main so download_argo and collocate_argo
 no longer need an ImportError guard — they work from the same
-swf_main session as all other steps.
+coho_main session as all other steps.
 """
 
 from pathlib import Path
@@ -77,7 +77,7 @@ def postprocess_phase(cfg: dict, config_dir,
 
     # ----------------------------------------------------------------
     # download_argo (DTN)
-    # ocstrack is in swf_main so this works from the standard
+    # ocstrack is in coho_main so this works from the standard
     # DTN session without switching environments.
     # ----------------------------------------------------------------
     if enabled("download_argo"):
@@ -142,7 +142,7 @@ def postprocess_phase(cfg: dict, config_dir,
 
     # ----------------------------------------------------------------
     # collocate_argo
-    # ocstrack is in swf_main so this works without env switching.
+    # ocstrack is in coho_main so this works without env switching.
     # ----------------------------------------------------------------
     if enabled("collocate_argo"):
         print("[STEP] collocate_argo")

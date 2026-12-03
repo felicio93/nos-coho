@@ -28,7 +28,7 @@ Subsetting (replaces the hard-coded subset.nco / extract.sh):
     hard-coded index ranges.
 
 Resume-safe: days already present in obs/sst_leo/ are skipped.
-Requires: swf_main (wget + NCO + netCDF4) on the DTN.
+Requires: coho_main (wget + NCO + netCDF4) on the DTN.
 """
 
 import argparse

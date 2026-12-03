@@ -94,7 +94,7 @@ def submit_gen_esmf_mesh(cfg: dict, config_dir: Path,
         "LOGDIR":     str(logdir),
         "MANIFEST":   str(manifest),
         "PY":         env_python(cfg, "gen_esmf_mesh",
-                                 default="swf_main"),
+                                 default="coho_main"),
         "SCRIPT":     ("-m coho.models.ufs_schism"
                        ".preprocess.gen_esmf_mesh"),
         "CONFIG_DIR": str(config_dir),

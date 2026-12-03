@@ -12,7 +12,7 @@ below are hardcoded to my case:
                 the sea-ice models and variant projects in sections 16-19)
 - Executables:  built by the workflow itself (`--phase build`, section 3b) from `build.yaml`
 - conda base:   `/work2/noaa/nos-surge/felicioc/envs/miniconda3`
-- Envs:         `swf_main` (download + aggregate + SCHISM preproc), `swf_plot` (plotting + mesh diagnostics)
+- Envs:         `coho_main` (download + aggregate + SCHISM preproc), `coho_plot` (plotting + mesh diagnostics)
 - Dates:        `2024-09-07` → `2026-06-30` (monthly; Sep 7 = first full ESPC-D-V02 day)
 - Domain:       lon 150–230, lat 45–78, `lon_reference: "360"`
 
@@ -40,7 +40,7 @@ Once the project exists (sections 1-2), a whole run is five phases. Each
 step writes a `.done` marker, so any of these can be repeated after a failure.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --check-fix --config $CFG                       # fix/ complete? mesh ok?
 coho --init      --config $CFG                       # directory tree
 coho --run --phase build --config $CFG               # login node: executables
@@ -85,7 +85,7 @@ export CFG=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/M01/config
 
 # model: schism | schism_2d | schism_wwm | ufs_schism | ufs_schism_ww3 (sections 12-14)
 #        schism_mice | ufs_schism_cice | schism_wwm_mice (sections 16-18).
-# Needs pyyaml: run it from swf_main (bootstrap in section 2, first command)
+# Needs pyyaml: run it from coho_main (bootstrap in section 2, first command)
 # or any env that has it; `coho` exists after `pip install -e $WF`.
 coho --new-project --model schism --id 01 \
     --dir /work2/noaa/nos-surge/felicioc/STOFS_3D_AK
@@ -106,7 +106,7 @@ Confirm the templates look right:
 ```bash
 cat $CFG/project.yaml   # model_type: schism, project_dir, dates, slurm, executables
 cat $CFG/domain.yaml    # lon 150-230, lat 45-78, lon_reference "360", plot ranges
-cat $CFG/envs.yaml      # conda_base, swf_main / swf_plot
+cat $CFG/envs.yaml      # conda_base, coho_main / coho_plot
 cat $CFG/schism.yaml    # T/S constants, open boundaries, dt, hycom_lon_shift, nbin/mne_bin
 cat $CFG/build.yaml     # machine, source_root, sources (repo + ref), targets
 cat $CFG/steps.yaml     # all flags (set only the ones you want to run)
@@ -123,16 +123,16 @@ ssh hercules-dtn.hpc.msstate.edu
 export WF=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/nos-coho
 export CFG=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/M01/config
 
-# First time only: create swf_main manually (bootstrap).
+# First time only: create coho_main manually (bootstrap).
 # Includes cdsapi+netcdf4+xarray (ERA5/GloFAS) and scipy (TPXO/bctides).
-conda create -y -n swf_main -c conda-forge python=3.11 pyyaml python-dateutil \
+conda create -y -n coho_main -c conda-forge python=3.11 pyyaml python-dateutil \
     nco cdo cdsapi netcdf4 xarray scipy pandas
-conda activate swf_main
+conda activate coho_main
 
 # Install the workflow package (editable). Exposes the `coho` command.
 pip install -e $WF
 
-# Create/verify all envs referenced by the config (creates swf_plot).
+# Create/verify all envs referenced by the config (creates coho_plot).
 coho --setup-envs --config $CFG
 ```
 
@@ -157,7 +157,7 @@ https://ewds.climate.copernicus.eu/datasets/cems-glofas-historical?tab=download#
 ## 3. One-time: initialize the directory tree
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --init --config $CFG
 ```
 
@@ -212,7 +212,7 @@ Run it on a login node (git is only available there), in a terminal you keep
 open: the first build takes a while (about an hour for UFS + WW3).
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --phase build --config $CFG
 squeue -u $USER
 tail -n 3 $SWF_PROJ/M01/logs/build_*.out      # each ends with "=== build <target> complete ==="
@@ -272,7 +272,7 @@ the `# Setup` section of `$CFG/steps.yaml`. A file already in `fix/` is kept.
 `--phase all` runs the setup phase after the build; alone:
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --phase setup --config $CFG 2>&1 | tee $SWF_PROJ/M01/logs/setup.log
 ```
 
@@ -344,7 +344,7 @@ ssh hercules-dtn.hpc.msstate.edu
 export WF=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/nos-coho
 export CFG=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/M01/config
 export SWF_PROJ=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK
-conda activate swf_main
+conda activate coho_main
 
 coho --run --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/hycom_download.log
@@ -369,7 +369,7 @@ ssh hercules-dtn.hpc.msstate.edu
 export WF=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/nos-coho
 export CFG=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/M01/config
 export SWF_PROJ=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK
-conda activate swf_main
+conda activate coho_main
 
 coho --run --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/era5_download.log
@@ -399,7 +399,7 @@ ssh hercules-dtn.hpc.msstate.edu
 export WF=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/nos-coho
 export CFG=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/M01/config
 export SWF_PROJ=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK
-conda activate swf_main
+conda activate coho_main
 
 coho --run --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/glofas_download.log
@@ -421,7 +421,7 @@ ncdump -h $SWF_PROJ/M01/raw/glofas/2025/glofas_2025.nc
 Edit `$CFG/steps.yaml` — set only `aggregate_hycom: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/hycom_aggregate.log
 ```
@@ -442,7 +442,7 @@ ncdump -h $SWF_PROJ/M01/I01/I01_202410/TS_1.nc | grep -E "temperature|salinity|t
 Edit `$CFG/steps.yaml` — set only `gen_sflux: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG
 ```
 
@@ -465,7 +465,7 @@ HYCOM debug GIFs — set only `plot_hycom: true`; sflux GIFs — set only
 `plot_sflux: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG
 ```
 
@@ -496,7 +496,7 @@ python -c "import scipy; print('scipy OK')"
 Edit `$CFG/steps.yaml` — set only `gen_bctides: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/gen_bctides.log
 ```
@@ -530,7 +530,7 @@ cp /path/to/source_schism.csv  $SWF_PROJ/M01/fix/
 Edit `$CFG/steps.yaml` — set only `gen_source: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/gen_source.log
 ```
@@ -553,7 +553,7 @@ Writes `param.nml` per month with correct dates and hotstart chaining. Set only
 `gen_param: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG
 ```
 
@@ -562,7 +562,7 @@ coho --run --config $CFG
 Set only `gen_hotstart: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG
 ```
 
@@ -584,7 +584,7 @@ The job writes `gen_hotstart.done` only if `fort.11` is empty and
 Set only `gen_3Dth: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG
 ```
 
@@ -606,7 +606,7 @@ N > 0). `fort.20` holds progress lines, not errors.
 Set only `gen_nudge: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG
 ```
 
@@ -624,7 +624,7 @@ and `gen_nudge` (when they are submitted in the same invocation it waits for
 them with `afterany`) and checks every group:
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --config $CFG
 cat $SWF_PROJ/M01/D01/D01_202410/plot_hycom_outputs.txt     # PASS / FAIL + warnings
 ls $SWF_PROJ/M01/D01/D01_202410/HYCOM_outputs_*.jpg         # boundary vs HYCOM, nudging, hotstart
@@ -672,7 +672,7 @@ hotstart step number, and renders `auto_hotstart.py` into each run directory.
 Edit `$CFG/steps.yaml` — set only `setup_run: true`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --phase run --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/setup_run_$(date +%Y%m%d_%H%M%S).log
 ```
@@ -733,7 +733,7 @@ connection drops, see "Resume behavior" below):
 export WF=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/nos-coho
 export CFG=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/M01/config
 export SWF_PROJ=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK
-conda activate swf_main
+conda activate coho_main
 ```
 
 Edit `$CFG/steps.yaml` — set `setup_run: false`, `submit_run: true`.
@@ -816,7 +816,7 @@ one file per day, into `M01/obs/sst_leo/`.
 
 ```bash
 ssh hercules-dtn.hpc.msstate.edu
-conda activate swf_main
+conda activate coho_main
 # In steps.yaml: download_sst: true
 coho --run --phase postprocess --only download_sst --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/download_sst_$(date +%Y%m%d_%H%M%S).log
@@ -831,7 +831,7 @@ renders frames, and a serial job (`afterok`) that assembles per-variable GIFs
 into `P01/P01_plot_outputs/`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 # In steps.yaml: plot_outputs: true
 coho --run --phase postprocess --only plot_outputs --config $CFG
 squeue -u $USER
@@ -844,7 +844,7 @@ Requires `download_sst` to have run. Parallel per-day frames (model daily-mean
 SST vs satellite, two panels) + serial GIF assembly into `P01/P01_compare_sst/`.
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 # In steps.yaml: compare_sst: true
 coho --run --phase postprocess --only compare_sst --config $CFG
 squeue -u $USER
@@ -865,7 +865,7 @@ skipped). CO-OPS 6-minute data is capped at one month per request.
 
 ```bash
 ssh hercules-dtn.hpc.msstate.edu
-conda activate swf_main
+conda activate coho_main
 # In steps.yaml: download_coops: true
 coho --run --phase postprocess --only download_coops --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/download_coops_$(date +%Y%m%d_%H%M%S).log
@@ -891,7 +891,7 @@ Resume-safe for past years (immutable); the current year is always refreshed.
 
 ```bash
 ssh hercules-dtn.hpc.msstate.edu
-conda activate swf_main
+conda activate coho_main
 # In steps.yaml: download_ndbc: true
 coho --run --phase postprocess --only download_ndbc --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/download_ndbc_$(date +%Y%m%d_%H%M%S).log
@@ -913,7 +913,7 @@ produces obs-vs-model time-series plots (with bias/RMSE/R² in the legend) and a
 each station's VARS bracket are assessed.
 
 ```bash
-conda activate swf_plot   # (or swf_main; matplotlib is in swf_plot)
+conda activate coho_plot   # (or coho_main; matplotlib is in coho_plot)
 # In steps.yaml: station_skill: true
 coho --run --phase postprocess --only station_skill --config $CFG
 ls $SWF_PROJ/M01/P01/P01_station_skill/
@@ -1271,10 +1271,10 @@ coho --run --phase postprocess --only plot_river_flow --config $CFG
 ```
 
 `utils/compare_runs.py` puts finished runs side by side (one panel or line per
-run). Run from `$WF` with the `swf_plot` interpreter:
+run). Run from `$WF` with the `coho_plot` interpreter:
 
 ```bash
-PY=/work2/noaa/nos-surge/felicioc/envs/miniconda3/envs/swf_plot/bin/python
+PY=/work2/noaa/nos-surge/felicioc/envs/miniconda3/envs/coho_plot/bin/python
 OUT=$SWF_PROJ/compare_M70-M74
 cd $WF; mkdir -p $OUT
 $PY utils/compare_runs.py timeseries --root $SWF_PROJ --runs 70 72 73 74 --out $OUT --yrange temp=0,20
@@ -1306,7 +1306,7 @@ phase waits for the SLURM jobs of the previous one and stops if any did not
 complete), in a terminal you keep open:
 
 ```bash
-conda activate swf_main
+conda activate coho_main
 coho --run --phase all --config $CFG \
     2>&1 | tee $SWF_PROJ/M01/logs/run_all_$(date +%Y%m%d_%H%M%S).log
 ```
@@ -1356,46 +1356,46 @@ coho --run --phase all --config $CFG
 
 | Step | Phase | Node | Env | Internet |
 |------|-------|------|-----|----------|
-| `--setup-envs` | — | DTN | swf_main | yes |
-| `--init` | — | any | swf_main | no |
-| `gen_vgrid` / `gen_partition` / `replicate_fix` / `gen_estuary` | setup | any | swf_main | no |
-| `inspect_mesh` (submit) | setup | login | swf_main | no |
-| `gen_cice_grid` (submit; CICE) | setup | login | swf_main (job: swf_plot) | no |
-| inspect_mesh job | setup | compute | swf_plot (auto) | no |
-| `download_hycom` | 1 | DTN | swf_main | yes |
-| `download_era5` | 1 | DTN | swf_main | yes |
-| `download_glofas` | 1 | DTN | swf_main | yes |
-| `aggregate_hycom` | 2 | any | swf_main | no |
-| `gen_sflux` (submit) | 2 | login | swf_main | no |
-| gen_sflux jobs | 2 | compute | swf_main (auto) | no |
-| `plot_hycom` / `plot_sflux` (submit) | 2 | login | swf_main | no |
-| plotting jobs | 2 | compute | swf_plot (auto) | no |
-| `gen_bctides` / `gen_source` / `gen_param` | 3 | any | swf_main | no |
-| `gen_hotstart` / `gen_3Dth` / `gen_nudge` (submit) | 3 | login | swf_main | no |
-| `download_hycom_ice` (MICE) | 1 | DTN | swf_main | yes |
-| `gen_mice_nml` (MICE) / `gen_ice_in` (CICE) | 3 | any | swf_main | no |
-| `gen_ice_hotstart` (MICE, submit) | 3 | login | swf_main | no |
+| `--setup-envs` | — | DTN | coho_main | yes |
+| `--init` | — | any | coho_main | no |
+| `gen_vgrid` / `gen_partition` / `replicate_fix` / `gen_estuary` | setup | any | coho_main | no |
+| `inspect_mesh` (submit) | setup | login | coho_main | no |
+| `gen_cice_grid` (submit; CICE) | setup | login | coho_main (job: coho_plot) | no |
+| inspect_mesh job | setup | compute | coho_plot (auto) | no |
+| `download_hycom` | 1 | DTN | coho_main | yes |
+| `download_era5` | 1 | DTN | coho_main | yes |
+| `download_glofas` | 1 | DTN | coho_main | yes |
+| `aggregate_hycom` | 2 | any | coho_main | no |
+| `gen_sflux` (submit) | 2 | login | coho_main | no |
+| gen_sflux jobs | 2 | compute | coho_main (auto) | no |
+| `plot_hycom` / `plot_sflux` (submit) | 2 | login | coho_main | no |
+| plotting jobs | 2 | compute | coho_plot (auto) | no |
+| `gen_bctides` / `gen_source` / `gen_param` | 3 | any | coho_main | no |
+| `gen_hotstart` / `gen_3Dth` / `gen_nudge` (submit) | 3 | login | coho_main | no |
+| `download_hycom_ice` (MICE) | 1 | DTN | coho_main | yes |
+| `gen_mice_nml` (MICE) / `gen_ice_in` (CICE) | 3 | any | coho_main | no |
+| `gen_ice_hotstart` (MICE, submit) | 3 | login | coho_main | no |
 | gen_* SLURM jobs | 3 | compute | none (Fortran) | no |
-| `setup_run` | 4 | login | swf_main | no |
-| `submit_run` (auto_hotstart loop) | 4 | login | swf_main | no |
+| `setup_run` | 4 | login | coho_main | no |
+| `submit_run` (auto_hotstart loop) | 4 | login | coho_main | no |
 | SCHISM MPI run | 4 | compute | none (MPI) | no |
 | `run_comb` (combine hotstart) | 4 | compute | none (Fortran) | no |
-| `diag_run_plots` jobs (during run) | 5 | compute | swf_plot (auto) | no |
-| `download_sst` | 5 | DTN | swf_main | yes |
-| `plot_outputs` frames | 5 | compute | swf_plot (auto) | no |
-| `plot_outputs` GIF assembly | 5 | compute | swf_plot (auto) | no |
-| `compare_sst` frames | 5 | compute | swf_plot (auto) | no |
-| `compare_sst` GIF assembly | 5 | compute | swf_plot (auto) | no |
-| `download_coops` | 5 | DTN | swf_main | yes |
-| `download_ndbc` | 5 | DTN | swf_main | yes |
-| `station_skill` | 5 | login/any | swf_plot | no |
-| `download_argo` | 5 | DTN | swf_main | yes |
-| `collocate_argo` / `plot_argo` | 5 | compute (SLURM) | swf_plot (auto) | no |
-| `wave_skill` (WWM / WW3) | 5 | login/any | swf_main | no |
-| `download_altimetry` (WWM / WW3) | 5 | DTN | swf_main | yes |
-| `collocate_altimetry` (WWM / WW3) | 5 | compute (SLURM) | swf_plot (auto) | no |
-| `download_seaice` (ice models) | 5 | DTN | swf_main | yes |
-| `compare_seaice` (ice models) | 5 | compute (SLURM) | swf_plot (auto) | no |
+| `diag_run_plots` jobs (during run) | 5 | compute | coho_plot (auto) | no |
+| `download_sst` | 5 | DTN | coho_main | yes |
+| `plot_outputs` frames | 5 | compute | coho_plot (auto) | no |
+| `plot_outputs` GIF assembly | 5 | compute | coho_plot (auto) | no |
+| `compare_sst` frames | 5 | compute | coho_plot (auto) | no |
+| `compare_sst` GIF assembly | 5 | compute | coho_plot (auto) | no |
+| `download_coops` | 5 | DTN | coho_main | yes |
+| `download_ndbc` | 5 | DTN | coho_main | yes |
+| `station_skill` | 5 | login/any | coho_plot | no |
+| `download_argo` | 5 | DTN | coho_main | yes |
+| `collocate_argo` / `plot_argo` | 5 | compute (SLURM) | coho_plot (auto) | no |
+| `wave_skill` (WWM / WW3) | 5 | login/any | coho_main | no |
+| `download_altimetry` (WWM / WW3) | 5 | DTN | coho_main | yes |
+| `collocate_altimetry` (WWM / WW3) | 5 | compute (SLURM) | coho_plot (auto) | no |
+| `download_seaice` (ice models) | 5 | DTN | coho_main | yes |
+| `compare_seaice` (ice models) | 5 | compute (SLURM) | coho_plot (auto) | no |
 
 ---
 

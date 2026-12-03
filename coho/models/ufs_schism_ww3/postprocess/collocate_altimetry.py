@@ -301,7 +301,7 @@ def run_collocate_altimetry(cfg: dict,
         "WORKDIR":    str(mdir),
         "LOGDIR":     str(logdir),
         "PY":         env_python(cfg, "collocate_altimetry",
-                                 default="swf_plot"),
+                                 default="coho_plot"),
         # Use THIS module (ufs_schism_ww3) not schism_wwm
         "SCRIPT":     (
             "-m coho.models.ufs_schism_ww3"

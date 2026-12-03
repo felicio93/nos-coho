@@ -59,7 +59,7 @@ def submit_compare_seaice(cfg: dict, config_dir: Path) -> str:
         "MAILUSER":   slurm.get("mail_user", DEFAULT_MAIL_USER),
         "WORKDIR":    str(mdir),
         "LOGDIR":     str(logdir),
-        "PY":         env_python(cfg, "compare_seaice", default="swf_plot"),
+        "PY":         env_python(cfg, "compare_seaice", default="coho_plot"),
         "SCRIPT":     "-m coho.models.schism_mice.postprocess.compare_seaice",
         "CONFIG_DIR": str(config_dir),
     }

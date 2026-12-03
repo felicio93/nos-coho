@@ -143,7 +143,7 @@ def _slurm_subs(cfg: dict, target: str) -> dict:
         "MEM":       slurm.get("build_mem", "16G"),
         "WALLTIME":  slurm.get("build_walltime", "02:00:00"),
         "LOGDIR":    str(mdir / "logs"),
-        "PY":        env_python(cfg, "build", default="swf_main"),
+        "PY":        env_python(cfg, "build", default="coho_main"),
     }
 
 

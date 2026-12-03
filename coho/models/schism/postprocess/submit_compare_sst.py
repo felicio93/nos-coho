@@ -80,7 +80,7 @@ def submit_compare_sst(cfg: dict, config_dir: Path) -> str:
             "MAILUSER":   slurm.get("mail_user", DEFAULT_MAIL_USER),
             "WORKDIR":    str(mdir),
             "LOGDIR":     str(logdir),
-            "PY":         env_python(cfg, "compare_sst", default="swf_plot"),
+            "PY":         env_python(cfg, "compare_sst", default="coho_plot"),
             "SCRIPT":     "-m coho.models.schism.postprocess.compare_sst",
             "CONFIG_DIR": str(config_dir),
         }
@@ -119,7 +119,7 @@ def submit_compare_sst(cfg: dict, config_dir: Path) -> str:
         "MAILUSER":   slurm.get("mail_user", DEFAULT_MAIL_USER),
         "WORKDIR":    str(mdir),
         "LOGDIR":     str(logdir),
-        "PY":         env_python(cfg, "compare_sst", default="swf_plot"),
+        "PY":         env_python(cfg, "compare_sst", default="coho_plot"),
         "SCRIPT":     "-m coho.models.schism.postprocess.compare_sst",
         "CONFIG_DIR": str(config_dir),
     }

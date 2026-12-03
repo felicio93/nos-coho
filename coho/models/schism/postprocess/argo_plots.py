@@ -1,7 +1,7 @@
 """
 models/schism/postprocess/argo_plots.py
 =======================================
-Phase 5 step "plot_argo" (interactive; runs in the swf_plot env).
+Phase 5 step "plot_argo" (interactive; runs in the coho_plot env).
 
 Produces four diagnostic plots from the collocated Argo float NetCDF files
 written by the ``collocate_argo`` step:

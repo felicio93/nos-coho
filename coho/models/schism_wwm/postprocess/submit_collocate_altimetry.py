@@ -115,7 +115,7 @@ def submit_collocate_altimetry(cfg: dict,
         "LOGDIR":     str(logdir),
         "PY":         env_python(
             cfg, "collocate_altimetry",
-            default="swf_plot"),
+            default="coho_plot"),
         "SCRIPT":     (
             "-m coho.models.schism_wwm"
             ".postprocess.collocate_altimetry"),

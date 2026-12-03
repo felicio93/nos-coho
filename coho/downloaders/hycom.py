@@ -156,7 +156,7 @@ def check_required_tools():
         print("ERROR: required command-line tools not found on PATH:")
         for t in missing:
             print(f"    - {t}")
-        print("These are provided by NCO. Activate swf_main or 'module load nco'.")
+        print("These are provided by NCO. Activate coho_main or 'module load nco'.")
         sys.exit(1)
 
 

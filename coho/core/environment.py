@@ -3,7 +3,7 @@ core/environment.py
 ===================
 Shared environment plumbing for the workflow.
 
-swf_main provides everything needed for --phase all from a single
+coho_main provides everything needed for --phase all from a single
 conda environment without switching:
   - NCO/CDO:     data processing tools
   - cdsapi:      ERA5/GloFAS downloads
@@ -11,7 +11,7 @@ conda environment without switching:
   - ocstrack:    Argo float collocation (DTN + interactive)
   - matplotlib/pandas: station skill plots + data manipulation
 
-swf_plot adds:
+coho_plot adds:
   - cartopy:     geographic map projections (SLURM plot jobs)
   - imageio:     GIF assembly (SLURM plot jobs)
   - mpi4py:      MPI parallel frame generation (SLURM plot jobs)
@@ -60,7 +60,7 @@ def check_dtn(what: str = "This step"):
         f"'{hostname}' is not a DTN. {what} needs internet.\n"
         f"  Run on the DTN: "
         f"ssh hercules-dtn.hpc.msstate.edu "
-        f"&& conda activate swf_main\n"
+        f"&& conda activate coho_main\n"
         f"  Or bypass with: export ALLOW_NON_DTN=1"
     )
 
@@ -130,12 +130,12 @@ def check_required_tools(tools, provider: str = "NCO/CDO"):
         for t in missing:
             print(f"    - {t}")
         print(f"These are provided by {provider}. "
-              f"Activate swf_main or 'module load nco cdo'.")
+              f"Activate coho_main or 'module load nco cdo'.")
         sys.exit(1)
 
 
 def env_python(cfg: dict, step: str,
-               default: str = "swf_main") -> str:
+               default: str = "coho_main") -> str:
     """Full path to the Python interpreter for a step's conda env."""
     conda_base = Path(cfg["conda_base"])
     env = cfg.get("conda_envs", {}).get(step, default)
@@ -149,7 +149,7 @@ def env_python(cfg: dict, step: str,
 # =============================================================================
 
 ENV_SPECS = {
-    "swf_main": {
+    "coho_main": {
         # Core scientific stack + everything needed for interactive
         # postprocess steps (station_skill, collocate_argo, etc.)
         # so --phase all works from a single environment.
@@ -173,10 +173,10 @@ ENV_SPECS = {
             "ncatted", "ncrcat", "ncwa", "cdo",
         ],
     },
-    "swf_plot": {
+    "coho_plot": {
         # Full plotting stack for SLURM jobs that render frames
         # and assemble GIFs. Adds cartopy, imageio, mpi4py, gsw,
-        # dask on top of what swf_main provides.
+        # dask on top of what coho_main provides.
         "conda_packages": [
             "python=3.11", "xarray", "matplotlib",
             "cartopy", "imageio", "netcdf4", "h5netcdf",
@@ -184,8 +184,8 @@ ENV_SPECS = {
             "python-dateutil", "mpi4py",
             "gsw", "tqdm", "requests", "dask", "scipy",
         ],
-        # ocstrack also in swf_plot for SLURM collocate jobs
-        # that use the swf_plot interpreter.
+        # ocstrack also in coho_plot for SLURM collocate jobs
+        # that use the coho_plot interpreter.
         "pip_packages": ["ocstrack"],
         "verify_imports": [
             "xarray", "matplotlib", "cartopy", "imageio",

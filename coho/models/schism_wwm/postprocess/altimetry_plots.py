@@ -1,7 +1,7 @@
 """
 models/schism_wwm/postprocess/altimetry_plots.py
 ================================================
-Phase 5 step "plot_altimetry" (interactive; runs in the swf_plot env).
+Phase 5 step "plot_altimetry" (interactive; runs in the coho_plot env).
 
 Produces seven diagnostic plots from the collocated altimetry NetCDF
 written by the ``collocate_altimetry`` step:

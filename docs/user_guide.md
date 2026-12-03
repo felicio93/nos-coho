@@ -368,9 +368,9 @@ for `ndays` grouping. Rerunning a download skips files already present.
 Two conda environments provide everything (created by `--setup-envs`; the
 package specs live in `coho/core/environment.py`):
 
-- `swf_main`: orchestrator, NCO/CDO, downloads (`cdsapi`, `netcdf4`, `xarray`),
+- `coho_main`: orchestrator, NCO/CDO, downloads (`cdsapi`, `netcdf4`, `xarray`),
   TPXO (`scipy`), `ocstrack`, `matplotlib`/`pandas`.
-- `swf_plot`: plotting and SLURM worker jobs (`cartopy`, `imageio`,
+- `coho_plot`: plotting and SLURM worker jobs (`cartopy`, `imageio`,
   `mpi4py`, `gsw`, `dask`, ...). You never activate it; SLURM jobs call its
   interpreter by absolute path.
 
@@ -378,12 +378,12 @@ package specs live in `coho/core/environment.py`):
 git clone https://github.com/felicio93/nos-coho
 export WF=$(pwd)/nos-coho
 
-conda create -n swf_main -c conda-forge python=3.11 pyyaml python-dateutil \
+conda create -n coho_main -c conda-forge python=3.11 pyyaml python-dateutil \
     nco cdo cdsapi netcdf4 xarray scipy
-conda activate swf_main
+conda activate coho_main
 pip install -e $WF                       # exposes the `coho` command
 
-coho --setup-envs --config <cfg>     # on the DTN; creates/verifies swf_plot
+coho --setup-envs --config <cfg>     # on the DTN; creates/verifies coho_plot
 ```
 
 ERA5/GloFAS need a `~/.cdsapirc` on the DTN with your Copernicus key
@@ -392,7 +392,7 @@ ERA5/GloFAS need a `~/.cdsapirc` on the DTN with your Copernicus key
 The build phase needs `git` on the login node and the compilers, MPI, NetCDF
 and cmake modules named in the machine profile
 (`coho/build/machines/<hpc>.yaml`); it loads them inside its SLURM jobs.
-`swf_main` needs `pyyaml` (it is in the env above).
+`coho_main` needs `pyyaml` (it is in the env above).
 
 Running the tool never writes into `$WF`; all generated data goes under
 `project_dir` (and the build `source_root`).
@@ -701,7 +701,7 @@ against the phase given with `--phase`.
 
 ### envs.yaml
 
-`conda_base` and `conda_envs.<step>` -> `swf_main` / `swf_plot`. For
+`conda_base` and `conda_envs.<step>` -> `coho_main` / `coho_plot`. For
 interactive steps the name is only checked against the active env (warning
 on mismatch); SLURM steps call the env interpreter by full path.
 
@@ -817,7 +817,7 @@ Once per project, in this order; settings in `modelsetup.yaml`.
 fatal-error log; a Fortran `stop` still exits 0) is empty and the outputs exist
 with time records.
 
-`plot_hycom_outputs` (for one group by hand, in `swf_plot`:
+`plot_hycom_outputs` (for one group by hand, in `coho_plot`:
 `python -m coho.diagnostics.plot_hycom --config $CFG --group <id> --outputs`)
 checks, per group, the
 open-boundary files, the nudging files and (first group) the hotstart:
@@ -1146,8 +1146,8 @@ Found while running (Nov 2026):
 
 | Symptom | Fix |
 |---------|-----|
-| `coho: command not found` | `pip install -e $WF` in `swf_main`, or `cd $WF; python -m coho ...` |
-| `ncks` / `cdo` not found | activate `swf_main` or `module load nco cdo` |
+| `coho: command not found` | `pip install -e $WF` in `coho_main`, or `cd $WF; python -m coho ...` |
+| `ncks` / `cdo` not found | activate `coho_main` or `module load nco cdo` |
 | `import yaml` fails | `conda install -c conda-forge pyyaml python-dateutil` |
 | Download "not a DTN" | run on the DTN, or `export ALLOW_NON_DTN=1` |
 | `sbatch not found` | submit SLURM steps from a login node, not the DTN |

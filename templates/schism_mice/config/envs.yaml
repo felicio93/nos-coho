@@ -12,8 +12,8 @@ conda_base: /work2/noaa/nos-surge/felicioc/envs/miniconda3
 #     coho --setup-envs --config <config_dir>
 # (run on the DTN; it needs internet). Known environments and their packages
 # are defined in coho/core/environment.py:
-#     swf_main : the coho command + NCO/CDO (download + aggregate)
-#     swf_plot : matplotlib/cartopy/xarray (plot_hycom)
+#     coho_main : the coho command + NCO/CDO (download + aggregate)
+#     coho_plot : matplotlib/cartopy/xarray (plot_hycom)
 #
 # Usage patterns:
 #   1. Interactive steps (download_hycom, aggregate_hycom) run INSIDE the
@@ -23,24 +23,24 @@ conda_base: /work2/noaa/nos-surge/felicioc/envs/miniconda3
 #        base env:  {conda_base}/bin/python
 #        named env: {conda_base}/envs/{env_name}/bin/python
 conda_envs:
-  inspect_mesh:   swf_plot
-  download_hycom: swf_main
-  aggregate_hycom: swf_main
-  download_era5:  swf_main
-  gen_sflux:      swf_main
-  gen_ice_hotstart: swf_main   # HYCOM ice -> first hotstart.nc (SLURM)
-  plot_sflux:     swf_plot
-  plot_hycom: swf_plot
-  plot_hycom_outputs: swf_plot
-  plot_outputs:   swf_plot   # Phase 5 field output GIFs
-  compare_sst:    swf_plot   # Phase 5 model-vs-satellite SST
-  compare_seaice: swf_plot   # Phase 5 model-vs-NSIDC sea-ice concentration (needs pyproj)
-  download_seaice: swf_main  # Phase 5 NSIDC sea-ice download (DTN)
-  diag_run_plots: swf_plot   # Phase 5 per-stack diagnostics (during run)
-  download_sst:   swf_main   # Phase 5 satellite SST download (DTN + NCO)
-  download_coops: swf_main   # Phase 5 CO-OPS station obs download (DTN)
-  download_ndbc:  swf_main   # Phase 5 NDBC buoy obs download (DTN)
-  station_skill:  swf_plot   # Phase 5 CO-OPS/NDBC obs vs model skill plots + metrics
-  download_argo:  swf_plot   # Phase 5 Argo float download (DTN; needs ocstrack)
-  collocate_argo: swf_plot   # Phase 5 SCHISM T/S vs Argo collocation (ocstrack)
-  plot_argo:      swf_plot   # Phase 5 Argo diagnostic plots (location map, histograms, profiles)
+  inspect_mesh:   coho_plot
+  download_hycom: coho_main
+  aggregate_hycom: coho_main
+  download_era5:  coho_main
+  gen_sflux:      coho_main
+  gen_ice_hotstart: coho_main   # HYCOM ice -> first hotstart.nc (SLURM)
+  plot_sflux:     coho_plot
+  plot_hycom: coho_plot
+  plot_hycom_outputs: coho_plot
+  plot_outputs:   coho_plot   # Phase 5 field output GIFs
+  compare_sst:    coho_plot   # Phase 5 model-vs-satellite SST
+  compare_seaice: coho_plot   # Phase 5 model-vs-NSIDC sea-ice concentration (needs pyproj)
+  download_seaice: coho_main  # Phase 5 NSIDC sea-ice download (DTN)
+  diag_run_plots: coho_plot   # Phase 5 per-stack diagnostics (during run)
+  download_sst:   coho_main   # Phase 5 satellite SST download (DTN + NCO)
+  download_coops: coho_main   # Phase 5 CO-OPS station obs download (DTN)
+  download_ndbc:  coho_main   # Phase 5 NDBC buoy obs download (DTN)
+  station_skill:  coho_plot   # Phase 5 CO-OPS/NDBC obs vs model skill plots + metrics
+  download_argo:  coho_plot   # Phase 5 Argo float download (DTN; needs ocstrack)
+  collocate_argo: coho_plot   # Phase 5 SCHISM T/S vs Argo collocation (ocstrack)
+  plot_argo:      coho_plot   # Phase 5 Argo diagnostic plots (location map, histograms, profiles)

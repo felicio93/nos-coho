@@ -88,7 +88,7 @@ def submit_gen_datm(cfg: dict, config_dir: Path,
         "LOGDIR":     str(logdir),
         "MANIFEST":   str(manifest),
         "PY":         env_python(cfg, "gen_datm",
-                                 default="swf_main"),
+                                 default="coho_main"),
         "SCRIPT":     ("-m coho.models.ufs_schism"
                        ".preprocess.gen_datm"),
         "CONFIG_DIR": str(config_dir),

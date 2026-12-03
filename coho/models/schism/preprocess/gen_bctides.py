@@ -1,7 +1,7 @@
 """
 models/schism/preprocess/gen_bctides.py
 =======================================
-Step: Generate bctides.in for each group (interactive, swf_main).
+Step: Generate bctides.in for each group (interactive, coho_main).
 
 Works for all grouping modes (monthly, ndays/weekly/daily).
 The tidal constituent computation (nodal factors, Greenwich equilibrium

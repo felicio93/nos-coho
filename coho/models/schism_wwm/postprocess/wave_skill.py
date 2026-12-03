@@ -1,7 +1,7 @@
 """
 models/schism_wwm/postprocess/wave_skill.py
 ===========================================
-Phase 5 step "wave_skill" (interactive; runs in swf_plot env).
+Phase 5 step "wave_skill" (interactive; runs in coho_plot env).
 
 Compares NDBC wave observations against WWM station output
 (wwm_sta_*.nc files) for stations that have HS, TM01, or DM

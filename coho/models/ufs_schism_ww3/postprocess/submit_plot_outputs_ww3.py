@@ -107,7 +107,7 @@ def submit_plot_outputs_ww3(cfg: dict,
         "WORKDIR":    str(mdir),
         "LOGDIR":     str(logdir),
         "PY":         env_python(cfg, "plot_outputs_ww3",
-                                 default="swf_plot"),
+                                 default="coho_plot"),
         "SCRIPT":     (
             "-m coho.models.ufs_schism_ww3"
             ".postprocess.plot_outputs_ww3"),

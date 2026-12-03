@@ -44,11 +44,11 @@ writes a `.done` marker, so an interrupted phase resumes where it stopped.
 
 ```bash
 git clone https://github.com/felicio93/nos-coho
-conda create -n swf_main -c conda-forge python=3.11 pyyaml python-dateutil \
+conda create -n coho_main -c conda-forge python=3.11 pyyaml python-dateutil \
     nco cdo cdsapi netcdf4 xarray scipy
-conda activate swf_main
+conda activate coho_main
 pip install -e nos-coho                  # installs the coho command
-coho --setup-envs --config <project>/config   # on the DTN: creates swf_plot
+coho --setup-envs --config <project>/config   # on the DTN: creates coho_plot
 ```
 
 ERA5 and GloFAS downloads need a Copernicus key in `~/.cdsapirc` on the DTN.

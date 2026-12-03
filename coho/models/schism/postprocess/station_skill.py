@@ -1,7 +1,7 @@
 """
 models/schism/postprocess/station_skill.py
 ==========================================
-Phase 5 step "station_skill" (interactive; runs in the swf_main env).
+Phase 5 step "station_skill" (interactive; runs in the coho_main env).
 
 Variable-depth matching
 -----------------------

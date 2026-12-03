@@ -109,7 +109,7 @@ def submit_collocate_argo(cfg: dict, config_dir: Path) -> str:
         "MAILUSER":   slurm.get("mail_user", DEFAULT_MAIL_USER),
         "WORKDIR":    str(mdir),
         "LOGDIR":     str(logdir),
-        "PY":         env_python(cfg, "collocate_argo", default="swf_plot"),
+        "PY":         env_python(cfg, "collocate_argo", default="coho_plot"),
         "SCRIPT":     "-m coho.models.schism.postprocess.collocate_argo",
         "CONFIG_DIR": str(config_dir),
     }

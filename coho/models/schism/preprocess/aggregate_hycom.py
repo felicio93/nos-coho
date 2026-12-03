@@ -72,7 +72,7 @@ def check_required_tools():
         for t in missing:
             print(f"    - {t}")
         print("These are provided by NCO/CDO. "
-              "Activate swf_main or 'module load nco cdo'.")
+              "Activate coho_main or 'module load nco cdo'.")
         sys.exit(1)
 
 

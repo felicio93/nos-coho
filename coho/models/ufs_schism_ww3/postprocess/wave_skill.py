@@ -1,7 +1,7 @@
 """
 models/ufs_schism_ww3/postprocess/wave_skill.py
 ===============================================
-Phase 5 step "wave_skill" (interactive; runs in swf_plot env).
+Phase 5 step "wave_skill" (interactive; runs in coho_plot env).
 
 Compares NDBC wave observations against WW3 station output
 (ww3.{YYYYMM}_tab.nc files produced by ww3_ounp) for stations

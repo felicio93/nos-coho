@@ -2,8 +2,8 @@
 models/schism/preprocess/submit_era5.py
 =======================================
 SLURM launchers for ERA5-derived compute steps:
-  - gen_sflux:  ERA5 raw -> SCHISM sflux files (SLURM array, swf_main)
-  - plot_sflux: sflux debug GIFs             (SLURM array, swf_plot)
+  - gen_sflux:  ERA5 raw -> SCHISM sflux files (SLURM array, coho_main)
+  - plot_sflux: sflux debug GIFs             (SLURM array, coho_plot)
 
 Works for all grouping modes (monthly, ndays/weekly/daily).
 Group IDs are either YYYYMM (monthly) or YYYYMMDD (ndays).
@@ -163,7 +163,7 @@ def submit_plot_sflux(cfg: dict, config_dir: Path,
         "LOGDIR":     str(logdir),
         "MANIFEST":   str(manifest),
         "PY":         env_python(cfg, "plot_sflux",
-                                 default="swf_plot"),
+                                 default="coho_plot"),
         "SCRIPT":     "-m coho.diagnostics.plot_sflux",
         "CONFIG_DIR": str(config_dir),
     })

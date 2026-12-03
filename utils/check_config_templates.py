@@ -23,7 +23,7 @@ For every model folder it verifies that:
     each model yaml have the same values (drift check; schism_2d has its own
     domain and keys: Norton Sound, tides only, no HYCOM).
 
-Usage (needs pyyaml + python-dateutil, e.g. the swf_main env):
+Usage (needs pyyaml + python-dateutil, e.g. the coho_main env):
     python utils/check_config_templates.py
 Exit status is non-zero if any check fails.
 """

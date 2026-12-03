@@ -45,7 +45,7 @@ def submit_inspect_mesh(cfg: dict, config_dir: Path) -> str:
     logdir = mdir / "logs"
     logdir.mkdir(parents=True, exist_ok=True)
 
-    py = env_python(cfg, "inspect_mesh", default="swf_plot")
+    py = env_python(cfg, "inspect_mesh", default="coho_plot")
 
     slurm = cfg.get("slurm", {})
     subs  = {

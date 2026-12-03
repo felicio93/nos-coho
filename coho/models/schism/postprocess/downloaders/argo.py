@@ -31,7 +31,7 @@ postprocess.yaml if your domain is elsewhere.
 
 Resume-safe: ``get_argo`` skips raw files already downloaded, and this step is
 cheap to re-run.
-Requires: swf_plot (ocstrack + xarray + netCDF4) on the DTN, internet access.
+Requires: coho_plot (ocstrack + xarray + netCDF4) on the DTN, internet access.
 """
 
 import argparse
@@ -74,7 +74,7 @@ def run_download_argo(cfg: dict):
         from ocstrack.Observation.get_argo import get_argo
     except ImportError:
         print("ERROR: ocstrack is not installed in the active environment.")
-        print("  Install it into swf_plot:  pip install ocstrack")
+        print("  Install it into coho_plot:  pip install ocstrack")
         print("  or re-run:  coho --setup-envs --config <cfg>")
         sys.exit(1)
 
