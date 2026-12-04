@@ -41,6 +41,7 @@ include = ["coho*"]
 "coho.build" = [
   "machines/*.yaml",
   "machines/*.lua",
+  "machines/SCHISM.local.*",
   "templates/*.sbatch",
 ]
 "coho.models.schism" = [
