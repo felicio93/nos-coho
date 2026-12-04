@@ -120,14 +120,22 @@ replicate_depth: false
 # -----------------------------------------------------------------------------
 # gen_nudge_gr3: fix/TEM_nudge.gr3 and SAL_nudge.gr3
 # -----------------------------------------------------------------------------
-# T/S nudging strength along the open boundaries (STOFS-3D-Atlantic formula):
-# 1/(rnu_day*86400) 1/s on the boundary, falling linearly to 0 at rlmax
-# degrees (lon/lat distance) from the nearest open-boundary node.
-# STOFS-3D-Atlantic (whole basin) uses rlmax 1.5, rnu_day 0.25; a regional
-# domain needs a narrower zone. boundaries: optional list (1-based; all).
+# T/S nudging strength along the open boundaries (STOFS-3D-Atlantic / pyschism
+# formula): 1/(rnu_day*86400) 1/s on the boundary, falling linearly to 0 at
+# rlmax from the nearest open-boundary node; overlapping zones keep the
+# largest value. units: deg (default; lon/lat distance, as STOFS / pyschism)
+# or km (great-circle distance: same width at every latitude and direction,
+# any longitude convention, date line included). STOFS-3D-Atlantic (whole
+# basin) uses rlmax 1.5 deg, rnu_day 0.25; a regional domain needs a narrower
+# zone. boundaries: optional list (1-based; all). per_boundary: optional own
+# rlmax / rnu_day per boundary (missing keys use the values above; rlmax 0 =
+# that boundary not nudged).
 # nudge_gr3:
 #   rlmax: 0.3
 #   rnu_day: 0.25
+#   units: deg
+#   per_boundary:
+#     2: {rlmax: 0.1, rnu_day: 1.0}
 
 # -----------------------------------------------------------------------------
 # gen_estuary: fix/estuary.gr3
