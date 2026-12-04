@@ -350,8 +350,13 @@ def setup_envs(cfg: dict):
     have   = existing_envs(conda)
     all_ok = True
 
+    from coho.core.site import site as _site
+    extra = (_site().get("conda_extra") or {})
     for name in targets:
-        spec = ENV_SPECS[name]
+        spec = dict(ENV_SPECS[name])
+        if extra.get(name):           # machine-specific packages (site.conda_extra)
+            spec["conda_packages"] = (list(spec.get("conda_packages", []))
+                                      + [str(x) for x in extra[name]])
         if name in have:
             print(f"\n  Env '{name}' exists -> "
                   f"verifying libraries...")

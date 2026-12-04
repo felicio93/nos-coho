@@ -58,6 +58,10 @@ site:
   mpi_python:                        # MPI Python jobs (plot_outputs frames):
     setup: []                        # conda's mpi4py with its own MPICH
     srun: srun --mpi=pmi2
+  # extra conda packages per env for coho --setup-envs: mpi4py on MPICH (srun
+  # here offers pmi2, not the PMIx that conda's default OpenMPI needs)
+  conda_extra:
+    coho_plot: [mpich]
 
 # --new-project --machine gaeac6: toolchain names of the (Hercules) templates
 # -> toolchains of this profile
