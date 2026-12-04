@@ -126,7 +126,7 @@ export CFG=/work2/noaa/nos-surge/felicioc/STOFS_3D_AK/M01/config
 # First time only: create coho_main manually (bootstrap).
 # Includes cdsapi+netcdf4+xarray (ERA5/GloFAS) and scipy (TPXO/bctides).
 conda create -y -n coho_main -c conda-forge python=3.11 pyyaml python-dateutil \
-    nco cdo cdsapi netcdf4 xarray scipy pandas
+    nco cdo cdsapi netcdf4 xarray scipy pandas matplotlib
 conda activate coho_main
 
 # Install the workflow package (editable). Exposes the `coho` command.

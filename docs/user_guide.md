@@ -379,7 +379,7 @@ git clone https://github.com/felicio93/nos-coho
 export WF=$(pwd)/nos-coho
 
 conda create -n coho_main -c conda-forge python=3.11 pyyaml python-dateutil \
-    nco cdo cdsapi netcdf4 xarray scipy
+    nco cdo cdsapi netcdf4 xarray scipy pandas matplotlib
 conda activate coho_main
 pip install -e $WF                       # exposes the `coho` command
 
