@@ -75,7 +75,8 @@ class SlurmSubmitter:
         """Render a template and write it to `out_path`; return that path."""
         out_path = Path(out_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(self.render(template_name, subs))
+        from coho.core.site import adapt_job_script
+        out_path.write_text(adapt_job_script(self.render(template_name, subs)))
         return out_path
 
     # -- submission --------------------------------------------------------

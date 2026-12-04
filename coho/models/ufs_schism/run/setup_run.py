@@ -255,8 +255,9 @@ def _render_combine_output_sbatch(cfg: dict, mdir: Path,
     text = COMBINE_OUTPUT_SBATCH_TEMPLATE.read_text()
     for k, v in subs.items():
         text = text.replace("{{" + k + "}}", str(v))
+    from coho.core.site import adapt_job_script
     out = rdir / "run_combine_output.sbatch"
-    out.write_text(text)
+    out.write_text(adapt_job_script(text))
     return out
 
 

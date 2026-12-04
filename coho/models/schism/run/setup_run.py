@@ -290,8 +290,9 @@ def _render_diag_sbatch(cfg: dict, mdir: Path, rdir: Path,
     text = DIAG_SBATCH_TEMPLATE.read_text()
     for k, v in subs.items():
         text = text.replace("{{" + k + "}}", str(v))
+    from coho.core.site import adapt_job_script
     out = rdir / "diag_run.sbatch"
-    out.write_text(text)
+    out.write_text(adapt_job_script(text))
     return out
 
 

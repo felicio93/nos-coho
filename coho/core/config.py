@@ -400,4 +400,8 @@ def load_config(config_dir: Path) -> dict:
     # Normalise grouping aliases to canonical internal form.
     normalize_grouping(cfg)
 
+    # HPC site settings of the build machine (SLURM cluster, memory lines,
+    # downloads) for every entry point that loads a config
+    from coho.core.site import configure as _configure_site
+    _configure_site(cfg)
     return cfg

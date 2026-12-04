@@ -11,6 +11,8 @@ machine profile named by build.yaml (`build.machine`, default hercules).
         qos: normal                # default QOS ("" = none)
         clusters: c6               # adds -M <clusters> to sbatch / squeue /
                                    # sacct / scancel ("" = local cluster)
+        memory: false              # false: drop #SBATCH --mem lines (whole-node
+                                   # scheduling without memory requests, Gaea)
       downloads: login             # login: downloads run anywhere;
                                    # dtn: only on hosts whose name has dtn_hint
       dtn_hint: dtn
@@ -20,13 +22,15 @@ machine profile named by build.yaml (`build.machine`, default hercules).
 loaded; the SLURM helpers then read the cluster option from here.
 """
 
+import re
 from pathlib import Path
 
 DEFAULT_MACHINE = "hercules"
 
 _DEFAULTS = {
     "cores_per_node": 80,
-    "slurm": {"partition": "hercules-2", "qos": "", "clusters": ""},
+    "slurm": {"partition": "hercules-2", "qos": "", "clusters": "",
+              "memory": True},
     "downloads": "dtn",
     "dtn_hint": "dtn",
     "dtn_host": "",
@@ -77,6 +81,19 @@ def cluster_args() -> list:
     """['-M', '<clusters>'] when the site needs it, else []."""
     c = str(site()["slurm"].get("clusters") or "")
     return ["-M", c] if c else []
+
+
+_MEM_LINE = re.compile(r"(?m)^#SBATCH[ \t]+--mem(-per-cpu)?[= ].*\n?")
+
+
+def adapt_job_script(text: str) -> str:
+    """A rendered job script made fit for the site: without its
+    #SBATCH --mem / --mem-per-cpu lines where memory may not be requested
+    (site.slurm.memory: false)."""
+    mem = site()["slurm"].get("memory", True)
+    if str(mem).lower() in ("false", "0", "no"):
+        text = _MEM_LINE.sub("", text)
+    return text
 
 
 def cluster_opt() -> str:

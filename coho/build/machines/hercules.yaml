@@ -34,6 +34,7 @@ site:
     partition: hercules-2
     qos: ""
     clusters: ""                     # one cluster: no -M option
+    memory: true
   downloads: dtn                     # only on the data transfer node
   dtn_hint: dtn
   dtn_host: hercules-dtn.hpc.msstate.edu
