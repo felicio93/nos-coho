@@ -458,6 +458,11 @@ def _machine_adapter(machine: str):
         if name == "project.yaml":
             text = re.sub(rf"(?m)^(  partition:\s*){re.escape(part0)}\b",
                           rf"\g<1>{part}", text)
+            # windfall (lowest priority) suits Hercules plot jobs, not a busy
+            # Gaea: use the site's QOS
+            if dst["slurm"].get("qos"):
+                text = re.sub(r"(?m)^(\s*\w+_qos:\s*)windfall\b",
+                              rf"\g<1>{dst['slurm']['qos']}", text)
         if name == "envs.yaml" and dst.get("conda_base"):
             text = re.sub(r"(?m)^conda_base:.*$",
                           f"conda_base: {dst['conda_base']}", text)

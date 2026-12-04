@@ -21,12 +21,9 @@
 set -e
 
 # Load runtime libraries
-module load intel-oneapi-compilers/2022.2.1
-module load intel-oneapi-mpi/2021.7.1
-module load netcdf-fortran/4.6.0
-module load netcdf-c/4.9.0
+{{RUNTIME_MODULES}}
 
-# The utilities crash on Hercules with the default stack size
+# The utilities crash with the default stack size
 ulimit -s unlimited || echo "WARNING: could not raise the stack limit"
 
 # Map array index to group ID via manifest

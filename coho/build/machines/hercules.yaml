@@ -19,6 +19,12 @@ toolchains:
     # cmake cache shipped with SCHISM (<schism>/cmake/<file>): compilers,
     # NetCDF paths (from $NETCDF_*_ROOT set by the modules) and flags.
     schism_cache: SCHISM.local.hercules
+    # loaded by jobs that run the utilities (gen_hotstart / gen_3Dth / gen_nudge)
+    runtime_modules:
+      - intel-oneapi-compilers/2022.2.1
+      - intel-oneapi-mpi/2021.7.1
+      - netcdf-fortran/4.6.0
+      - netcdf-c/4.9.0
 
   # UFS-Coastal builds: spack-stack 1.9.2 with ESMF 8.9.0b14 (see the lua).
   ufs_esmf890:
@@ -40,3 +46,8 @@ site:
   dtn_host: hercules-dtn.hpc.msstate.edu
   conda_base: /work2/noaa/nos-surge/felicioc/envs/miniconda3
   exe_tag: HERCULES
+  mpi_python:                        # MPI Python jobs (plot_outputs frames)
+    setup:
+      - module load intel-oneapi-compilers/2022.2.1
+      - module load intel-oneapi-mpi/2021.7.1
+    srun: srun --mpi=pmi2

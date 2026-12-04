@@ -20,15 +20,13 @@
 
 set -e
 
-# Load Intel MPI so mpi4py finds the correct PMI interface (pmi2) at runtime.
-# #!/bin/bash --login ensures the module system is initialised without needing
-# to source /etc/profile.d/modules.sh explicitly.
-module load intel-oneapi-compilers/2022.2.1
-module load intel-oneapi-mpi/2021.7.1
+# MPI environment for mpi4py (machine profile site.mpi_python.setup; on
+# Hercules Intel MPI so mpi4py finds the PMI2 interface).
+{{MPI_PY_SETUP}}
 
 echo "=== plot_outputs MPI frames: $(date) ==="
 echo "  Nodes: ${SLURM_JOB_NUM_NODES}  Ranks: ${SLURM_NTASKS}"
 
-srun --mpi=pmi2 {{PY}} {{SCRIPT}} --config {{CONFIG_DIR}} mpi-frames
+{{MPI_PY_SRUN}} {{PY}} {{SCRIPT}} --config {{CONFIG_DIR}} mpi-frames
 
 echo "=== plot_outputs MPI frames complete: $(date) ==="

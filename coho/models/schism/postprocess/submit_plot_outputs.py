@@ -148,8 +148,11 @@ def submit_plot_outputs(cfg: dict, config_dir: Path) -> str:
     submitter = SlurmSubmitter(TEMPLATES_DIR)
 
     # --- Stage 1: MPI frame generation ---
+    from coho.core.site import mpi_python
     stage1 = dict(common)
     stage1.update({
+        "MPI_PY_SETUP": mpi_python()["setup"],
+        "MPI_PY_SRUN":  mpi_python()["srun"],
         "JOBNAME":  f"plotout_frm_M{pid}",
         "NNODES":   str(nnodes),
         "NTASKS":   str(ntasks),

@@ -86,6 +86,27 @@ def module_lines(tc: dict) -> str:
     return "\n".join(lines)
 
 
+def runtime_module_lines(cfg: dict, kind: str, default: str = "") -> str:
+    """Module lines for jobs that RUN executables of a build target kind
+    (e.g. the HYCOM utilities): the toolchain's `runtime_modules` list if it
+    has one, else its build setup (module_lines). `default` without a build
+    block or target of that kind."""
+    b = cfg.get("build") if isinstance(cfg, dict) else None
+    if not isinstance(b, dict):
+        return default
+    try:
+        machine = load_machine(str(b["machine"]))
+    except (KeyError, FileNotFoundError):
+        return default
+    for t in (b.get("targets") or {}).values():
+        if t.get("kind") == kind:
+            tc = machine["toolchains"][t["toolchain"]]
+            if tc.get("runtime_modules"):
+                return "\n".join(f"module load {m}" for m in tc["runtime_modules"])
+            return module_lines(tc)
+    return default
+
+
 def schism_cache_path(machine: dict, tc: dict, src_dir) -> Path:
     """The toolchain's SCHISM cmake cache: a file next to the machine
     profile if there is one (SCHISM ships none for some machines, e.g.

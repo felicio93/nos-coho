@@ -134,7 +134,13 @@ def _write_nudge_in(idir: Path, cfg: dict, group_id: str):
 # Common SLURM substitutions
 # =============================================================================
 
+_HERCULES_RUNTIME = "\n".join(f"module load {m}" for m in (
+    "intel-oneapi-compilers/2022.2.1", "intel-oneapi-mpi/2021.7.1",
+    "netcdf-fortran/4.6.0", "netcdf-c/4.9.0"))
+
+
 def _common_subs(cfg: dict, mdir: Path) -> dict:
+    from coho.build.recipe import runtime_module_lines
     slurm = cfg.get("slurm", {})
     pid   = cfg["project_id"]
     return {
@@ -150,6 +156,9 @@ def _common_subs(cfg: dict, mdir: Path) -> dict:
         "BINDIR":            str(mdir / "bin"),
         "PID":               pid,
         "IBASEDIR":          str(mdir / f"I{pid}"),
+        # modules the HYCOM utilities were built with (machine profile)
+        "RUNTIME_MODULES":   runtime_module_lines(cfg, "hycom_utils",
+                                                  _HERCULES_RUNTIME),
     }
 
 

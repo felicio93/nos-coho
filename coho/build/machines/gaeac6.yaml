@@ -47,6 +47,9 @@ site:
   dtn_host: ""
   conda_base: /ncrc/proj/nos-surge/Felicio.Cassalho/miniconda3   # envs.yaml of new projects
   exe_tag: GAEAC6                    # pschism_<exe_tag>_... (SCHISM_EXE_BASENAME of the cache)
+  mpi_python:                        # MPI Python jobs (plot_outputs frames):
+    setup: []                        # conda's mpi4py with its own MPICH
+    srun: srun --mpi=pmi2
 
 # --new-project --machine gaeac6: toolchain names of the (Hercules) templates
 # -> toolchains of this profile

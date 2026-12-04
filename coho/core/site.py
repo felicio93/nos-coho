@@ -32,6 +32,9 @@ _DEFAULTS = {
     "slurm": {"partition": "hercules-2", "qos": "", "clusters": "",
               "memory": True},
     "downloads": "dtn",
+    "mpi_python": {"setup": ["module load intel-oneapi-compilers/2022.2.1",
+                             "module load intel-oneapi-mpi/2021.7.1"],
+                   "srun": "srun --mpi=pmi2"},
     "dtn_hint": "dtn",
     "dtn_host": "",
 }
@@ -75,6 +78,15 @@ def configure(cfg: dict) -> dict:
 
 def site() -> dict:
     return _SITE if _SITE is not None else load_site({})
+
+
+def mpi_python() -> dict:
+    """{'setup': shell lines, 'srun': launcher} for MPI Python jobs
+    (mpi4py of the plot env)."""
+    m = site().get("mpi_python") or {}
+    d = _DEFAULTS["mpi_python"]
+    return {"setup": "\n".join(m.get("setup", d["setup"]) or []),
+            "srun": m.get("srun") or d["srun"]}
 
 
 def cluster_args() -> list:
