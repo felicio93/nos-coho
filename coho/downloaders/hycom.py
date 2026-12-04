@@ -381,6 +381,11 @@ _PRODUCT_VARS = {
 
 _CONSTANT_STD_THRESHOLD = 1e-6
 _MAX_CONSECUTIVE_BAD    = 3
+# A level (or 2D field) is only judged with at least this many water points:
+# a deep level of a shallow box (e.g. Norton Sound, 1 point at 45 m in
+# ESPC-D-V02) has std 0 without being corrupted. A corrupted file is still
+# caught at the levels with many points (the surface).
+_MIN_VALID_PTS          = 10
 
 
 def check_constant_field(nc_file: Path, product: str) -> list:
@@ -408,7 +413,7 @@ def check_constant_field(nc_file: Path, product: str) -> list:
                     for k in range(data.shape[0]):
                         sl = data[k]
                         valid_pts = int(sl.count())
-                        if valid_pts == 0:
+                        if valid_pts < _MIN_VALID_PTS:
                             continue
                         std = float(sl.std())
                         if std < _CONSTANT_STD_THRESHOLD:
@@ -420,7 +425,7 @@ def check_constant_field(nc_file: Path, product: str) -> list:
                 else:
                     sl = data
                     valid_pts = int(sl.count())
-                    if valid_pts > 0:
+                    if valid_pts >= _MIN_VALID_PTS:
                         std = float(sl.std())
                         if std < _CONSTANT_STD_THRESHOLD:
                             issues.append(
