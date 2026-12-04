@@ -21,6 +21,12 @@ set -e
 
 {{MODULE_LINES}}
 
+# NetCDF paths for the SCHISM cache, from nf-config / nc-config when the
+# modules do not set them (spack-stack on Gaea)
+export NETCDF_FORTRAN_ROOT=${NETCDF_FORTRAN_ROOT:-$(nf-config --prefix 2>/dev/null)}
+export NETCDF_C_ROOT=${NETCDF_C_ROOT:-$(nc-config --prefix 2>/dev/null)}
+echo "NetCDF Fortran: $NETCDF_FORTRAN_ROOT   NetCDF C: $NETCDF_C_ROOT"
+
 echo "=== build {{TARGET}}: SCHISM {{SOURCE_COMMIT}} ==="
 echo "Build dir: $(pwd)"
 

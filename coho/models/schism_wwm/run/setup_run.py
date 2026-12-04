@@ -147,6 +147,8 @@ def _set_combine_command(text, combine_exe, step):
 
 
 def _render_auto_hotstart(run_dir, subs):
+    from coho.core.site import cluster_opt
+    subs = {"SLURM_CLUSTER_OPT": cluster_opt(), **subs}
     text = AUTO_HOTSTART_TEMPLATE.read_text()
     for key, val in subs.items():
         text = text.replace("{{" + key + "}}", str(val))

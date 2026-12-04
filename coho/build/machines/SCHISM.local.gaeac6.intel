@@ -1,0 +1,20 @@
+### NOAA RDHPC Gaea C6 (AMD Genoa), Intel 2023.2 through the Cray wrappers.
+### Shipped with nos-coho (SCHISM has no Gaea cache); based on
+### SCHISM.local.hercules. The build job exports NETCDF_FORTRAN_ROOT /
+### NETCDF_C_ROOT from nf-config / nc-config when the modules do not.
+
+set (SCHISM_EXE_BASENAME pschism_GAEAC6 CACHE STRING "Base name (modules and file extension to be added of the executable. If you want a machine name, add it here")
+
+###Relative paths won't work
+set(CMAKE_Fortran_COMPILER ftn CACHE PATH "Path to serial Fortran compiler")
+set(CMAKE_C_COMPILER cc CACHE PATH "Path to serial C compiler")
+set(NetCDF_FORTRAN_DIR "$ENV{NETCDF_FORTRAN_ROOT}" CACHE PATH "Path to NetCDF Fortran library")
+set(NetCDF_C_DIR  "$ENV{NETCDF_C_ROOT}"  CACHE PATH "Path to NetCDF C library")
+
+###Compile flags: -march=core-avx2 runs the AVX2 code on AMD (-axCORE-AVX2
+###would fall back to the generic path on non-Intel processors)
+set(CMAKE_Fortran_FLAGS_RELEASE "-march=core-avx2 -O3 -no-prec-sqrt -no-prec-div -align all -assume buffered_io -assume byterecl" CACHE STRING "Fortran flags" FORCE)
+
+###MPI: the Cray wrappers link Cray MPICH themselves
+set(MPI_Fortran_COMPILER ftn CACHE PATH "MPI Fortran wrapper")
+set(MPI_C_COMPILER cc CACHE PATH "MPI C wrapper")

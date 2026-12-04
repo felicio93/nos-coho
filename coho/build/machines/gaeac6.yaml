@@ -1,0 +1,57 @@
+# Machine profile: NOAA RDHPC Gaea C6 (HPE Cray EX, AMD Genoa, 192 cores per
+# node, cluster c6). One toolchain for everything: Intel 2023.2 + Cray MPICH
+# 8.1.30 from spack-stack 1.9.2 (ue-intel-2023.2.0), the same set as
+# UFS-Coastal's modulefiles/ufs_gaeac6.intel.lua, so standalone SCHISM, the
+# SCHISM utilities and UFS-Coastal use the same compiler, MPI and NetCDF.
+# The Cray wrappers ftn / cc add MPI and the CPU target (craype-x86-genoa).
+name: gaeac6
+
+toolchains:
+  schism_intel:
+    module_setup:
+      - module reset
+      - module use /ncrc/proj/epic/spack-stack/c6/spack-stack-1.9.2/envs/ue-intel-2023.2.0/install/modulefiles/Core
+      - module use /ncrc/proj/epic/spack-stack/c6/modulefiles
+    modules:
+      - stack-intel/2023.2.0
+      - stack-cray-mpich/8.1.30
+      - stack-python/3.11.7
+      - cmake/3.27.9
+      - netcdf-c
+      - netcdf-fortran/4.6.1
+    module_after:
+      - module unload darshan-runtime cray-libsci
+    fortran: ftn              # Cray wrapper around ifort 2023.2 (also links MPI)
+    cc: cc
+    mpi_fortran: ftn
+    # file next to this profile (SCHISM ships no Gaea cache): Cray wrappers,
+    # NetCDF from nf-config / nc-config, -march=core-avx2 instead of -axCORE-AVX2
+    schism_cache: SCHISM.local.gaeac6.intel
+
+  # UFS-Coastal through its own tests/compile.sh. The modulefile is UFS-Coastal's
+  # ufs_gaeac6.intel.lua (spack-stack 1.9.2, ESMF 8.8.0). NOTE: ESMF 8.8 has the
+  # dual-mesh bug for element-centred meshes crossing the antimeridian (the
+  # Alaska mesh); Hercules uses ESMF 8.9.0b14 for that reason. Replace this
+  # modulefile once an ESMF >= 8.9 build exists on Gaea.
+  ufs_intel:
+    modulefile: gaeac6_ufs_intel.lua
+    machine_id: gaeac6
+    rt_compiler: intel
+
+site:
+  cores_per_node: 192
+  slurm:
+    partition: batch
+    qos: normal
+    clusters: c6                     # -M c6 on sbatch / squeue / sacct / scancel
+  downloads: login                   # login nodes reach the internet
+  dtn_hint: dtn
+  dtn_host: ""
+  conda_base: /ncrc/proj/nos-surge/Felicio.Cassalho/miniconda3   # envs.yaml of new projects
+  exe_tag: GAEAC6                    # pschism_<exe_tag>_... (SCHISM_EXE_BASENAME of the cache)
+
+# --new-project --machine gaeac6: toolchain names of the (Hercules) templates
+# -> toolchains of this profile
+template_toolchains:
+  schism_intel: schism_intel
+  ufs_esmf890: ufs_intel

@@ -123,9 +123,10 @@ def render_template(text: str, build: dict = None) -> str:
         machine = load_machine(str(build["machine"]))
         for t in (build.get("targets") or {}).values():
             if t.get("kind") == m.group(1):
-                mods = machine["toolchains"][t["toolchain"]].get("modules")
-                if mods:
-                    return "\n".join(f"module load {x}" for x in mods)
+                from coho.build.recipe import module_lines
+                text = module_lines(machine["toolchains"][t["toolchain"]])
+                if text:
+                    return text
         return m.group(0)
     return _MODULES_RE.sub(repl, text)
 
@@ -420,8 +421,70 @@ def check_fix(cfg: dict) -> bool:
     return ok and not errors
 
 
-def new_project(model: str, pid: str, root: Path) -> Path:
-    """Create <root>/M{pid}/config and /fix from the model's templates."""
+TEMPLATE_MACHINE = "hercules"      # the machine the templates are written for
+
+
+def _machine_adapter(machine: str):
+    """A function text -> text that turns a template written for Hercules
+    into one for `machine` (partition, cluster / QOS lines, cores per node,
+    executable names, conda base, build machine and toolchains). None when
+    machine is the template machine."""
+    if not machine or machine == TEMPLATE_MACHINE:
+        return None
+    import math
+    from coho.build.recipe import load_machine
+    from coho.core.site import load_site
+    src = load_site({"machine": TEMPLATE_MACHINE})
+    dst = load_site({"machine": machine})
+    prof = load_machine(machine)
+    tmap = prof.get("template_toolchains") or {}
+    cpn = int(dst["cores_per_node"])
+    part0, part = src["slurm"]["partition"], dst["slurm"]["partition"]
+    tag0 = str(src.get("exe_tag") or "HERCULES")
+    tag = str(dst.get("exe_tag") or machine.upper())
+    extra = []
+    if dst["slurm"].get("clusters"):
+        extra.append(f"#SBATCH --clusters={dst['slurm']['clusters']}")
+    if dst["slurm"].get("qos"):
+        extra.append(f"#SBATCH --qos={dst['slurm']['qos']}")
+
+    def adapt(text: str, name: str) -> str:
+        text = text.replace(f"pschism_{tag0}", f"pschism_{tag}")
+        if name == "build.yaml":
+            text = re.sub(r"(?m)^(  machine:\s*)\S+", rf"\g<1>{machine}", text)
+            for a, b in tmap.items():
+                text = re.sub(rf"(?m)^(\s*toolchain:\s*){re.escape(a)}\b",
+                              rf"\g<1>{b}", text)
+        if name == "project.yaml":
+            text = re.sub(rf"(?m)^(  partition:\s*){re.escape(part0)}\b",
+                          rf"\g<1>{part}", text)
+        if name == "envs.yaml" and dst.get("conda_base"):
+            text = re.sub(r"(?m)^conda_base:.*$",
+                          f"conda_base: {dst['conda_base']}", text)
+        if name.startswith("run_"):
+            text = re.sub(rf"(?m)^(#SBATCH (?:--partition=|-p ))"
+                          rf"{re.escape(part0)}\b", rf"\g<1>{part}", text)
+            m = re.search(r"(?m)^#SBATCH -n (\d+)", text)
+            if m:
+                n_nodes = math.ceil(int(m.group(1)) / cpn)
+                text = re.sub(r"(?m)^#SBATCH -N \d+", f"#SBATCH -N {n_nodes}",
+                              text)
+            text = re.sub(r"\d+ cores per Hercules node",
+                          f"{cpn} cores per {dst['name']} node", text)
+            if extra:
+                text = re.sub(rf"(?m)^(#SBATCH (?:--partition=|-p ){re.escape(part)}.*)$",
+                              lambda mm: mm.group(1) + "\n" + "\n".join(extra),
+                              text, count=1)
+        return text
+    return adapt
+
+
+def new_project(model: str, pid: str, root: Path,
+                machine: str = None) -> Path:
+    """Create <root>/M{pid}/config and /fix from the model's templates,
+    adapted to `machine` (machine profile name; default the templates'
+    Hercules)."""
+    adapt = _machine_adapter(machine)
     if model not in MODELS:
         print(f"ERROR: --model must be one of {', '.join(MODELS)}")
         sys.exit(1)
@@ -450,6 +513,8 @@ def new_project(model: str, pid: str, root: Path) -> Path:
         if f.name == "build.yaml":
             text = re.sub(r'(?m)^  source_root:.*$',
                           f"  source_root: {root / 'src'}", text)
+        if adapt:
+            text = adapt(text, f.name)
         (cfgd / f.name).write_text(text)
         print(f"  Wrote {cfgd / f.name}")
 
@@ -464,11 +529,14 @@ def new_project(model: str, pid: str, root: Path) -> Path:
         src = template_file(model, name)
         if src is None or (fixd / name).exists():
             continue
-        (fixd / name).write_text(render_template(src.read_text(), build))
+        text = render_template(src.read_text(), build)
+        if adapt:
+            text = adapt(text, name)
+        (fixd / name).write_text(text)
         print(f"  Copied template {fixd / name}")
 
     print(f"""
-  Project M{pid} ({model}) created under {root}
+  Project M{pid} ({model}, machine {machine or TEMPLATE_MACHINE}) created under {root}
 
   Next steps
     1. Edit {cfgd}/project.yaml, domain.yaml, modelsetup.yaml and

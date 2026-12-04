@@ -25,3 +25,17 @@ toolchains:
     modulefile: hercules_ufs_esmf890.lua   # file in this directory, used verbatim
     machine_id: hercules                   # 1st argument of ufs-coastal tests/compile.sh
     rt_compiler: esmf890                   # 4th argument (modulefiles/ufs_<machine_id>.<rt_compiler>.lua)
+
+# Site settings outside the build (coho.core.site): job-card defaults,
+# SLURM cluster option, where downloads may run.
+site:
+  cores_per_node: 80
+  slurm:
+    partition: hercules-2
+    qos: ""
+    clusters: ""                     # one cluster: no -M option
+  downloads: dtn                     # only on the data transfer node
+  dtn_hint: dtn
+  dtn_host: hercules-dtn.hpc.msstate.edu
+  conda_base: /work2/noaa/nos-surge/felicioc/envs/miniconda3
+  exe_tag: HERCULES

@@ -49,7 +49,7 @@ class SlurmSubmitter:
         self.templates_dir = Path(templates_dir)
         if require_sbatch and shutil.which("sbatch") is None:
             print("ERROR: sbatch not found. Run from a node with SLURM "
-                  "(e.g. a Hercules login node).")
+                  "(a login node).")
             sys.exit(1)
 
     # -- rendering ---------------------------------------------------------
@@ -87,7 +87,8 @@ class SlurmSubmitter:
         dependency: optional SLURM dependency string passed via
             --dependency, e.g. 'afterok:12345' or 'afterok:12345:12346'.
         """
-        cmd = ["sbatch"]
+        from coho.core.site import cluster_args
+        cmd = ["sbatch"] + cluster_args()
         if dependency:
             cmd += [f"--dependency={dependency}"]
         cmd.append(str(script_path))
@@ -107,8 +108,12 @@ class SlurmSubmitter:
         array spec like '12345_[1-3]'). Returns the bare job ID string
         (e.g. '12345'), suitable for use in a --dependency argument.
         """
-        # Output is always "Submitted batch job <ID>" — take the last token
-        # and strip any array bracket suffix.
+        # "Submitted batch job <ID>", or "... <ID> on cluster c6" with -M;
+        # strip any array bracket suffix.
+        import re
+        m = re.search(r"Submitted batch job (\d+)", sbatch_output)
+        if m:
+            return m.group(1)
         token = sbatch_output.strip().split()[-1]
         return token.split("_")[0]
 
@@ -174,9 +179,10 @@ def wait_for_slurm_jobs(job_ids: list, poll_seconds: int = 30,
           f"before starting {next_step} ...")
     print(f"  Job IDs: {', '.join(active)}")
 
+    from coho.core.site import cluster_args
     while True:
         result = subprocess.run(
-            ["squeue", "-u", user, "-h", "-o", "%i"],
+            ["squeue"] + cluster_args() + ["-u", user, "-h", "-o", "%i"],
             capture_output=True, text=True)
         if result.returncode != 0:
             print(f"  WARNING: squeue failed (rc={result.returncode}): "
@@ -188,7 +194,8 @@ def wait_for_slurm_jobs(job_ids: list, poll_seconds: int = 30,
         # sbatch returns only the base '<jobid>' (9575586). Compare on the base
         # ID so an array job is still considered "running" while any of its
         # tasks remain queued/running.
-        queued_base = {tok.split("_")[0] for tok in result.stdout.split()}
+        queued_base = {tok.split("_")[0] for tok in result.stdout.split()
+                       if tok.split("_")[0].isdigit()}
         still_running = [j for j in active_base if j in queued_base]
         if not still_running:
             break
@@ -198,7 +205,8 @@ def wait_for_slurm_jobs(job_ids: list, poll_seconds: int = 30,
 
     # Left the queue: verify final states.
     sacct = subprocess.run(
-        ["sacct", "-n", "-X", "-P", "-o", "JobID,JobName,State",
+        ["sacct"] + cluster_args() + ["-n", "-X", "-P", "-o",
+                                      "JobID,JobName,State",
          "-j", ",".join(active_base)],
         capture_output=True, text=True)
     if sacct.returncode != 0 or not sacct.stdout.strip():

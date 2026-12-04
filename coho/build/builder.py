@@ -33,6 +33,7 @@ from pathlib import Path
 from coho.build import hycom_patches
 from coho.build.recipe import (
     load_machine, modulefile_text, recipe_hash as _recipe_hash,
+    module_lines, schism_cache_path,
 )
 from coho.build.sources import source_dir, sync_source
 from coho.core.config import model_dir
@@ -185,9 +186,9 @@ def _build_schism(cfg, config_dir, target, dry_run) -> str:
     subs = _slurm_subs(cfg, target)
     subs.update({
         "BUILD_DIR":     str(bdir),
-        "MODULE_LINES":  "\n".join(f"module load {m}" for m in tc["modules"]),
+        "MODULE_LINES":  module_lines(tc),
         "SRC_DIR":       str(sdir),
-        "SCHISM_CACHE":  str(sdir / "cmake" / tc["schism_cache"]),
+        "SCHISM_CACHE":  str(schism_cache_path(machine, tc, sdir)),
         "CMAKE_DEFS":    _cmake_defs(t["options"]),
         "SOURCE_COMMIT": info["commit"][:8],
         "CONFIG_DIR":    str(config_dir),
@@ -392,7 +393,7 @@ def _build_utility(cfg, config_dir, target, dry_run) -> str:
     subs.update({
         "BUILD_DIR":     str(bdir),
         "KIND":          t["kind"],
-        "MODULE_LINES":  "\n".join(f"module load {m}" for m in tc["modules"]),
+        "MODULE_LINES":  module_lines(tc),
         "COMMANDS":      "\n".join(cmds),
         "SOURCE_COMMIT": info["commit"][:8],
         "CONFIG_DIR":    str(config_dir),

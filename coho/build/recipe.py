@@ -75,6 +75,25 @@ def load_machine(name: str) -> dict:
     return prof
 
 
+def module_lines(tc: dict) -> str:
+    """Shell lines that set up a toolchain's modules: the optional
+    `module_setup` lines (e.g. module reset / module use on Gaea), one
+    `module load` per entry of `modules`, then the optional `module_after`
+    lines (e.g. module unload)."""
+    lines = [str(x) for x in tc.get("module_setup") or []]
+    lines += [f"module load {m}" for m in tc.get("modules") or []]
+    lines += [str(x) for x in tc.get("module_after") or []]
+    return "\n".join(lines)
+
+
+def schism_cache_path(machine: dict, tc: dict, src_dir) -> Path:
+    """The toolchain's SCHISM cmake cache: a file next to the machine
+    profile if there is one (SCHISM ships none for some machines, e.g.
+    Gaea C6), else <schism>/cmake/<schism_cache>."""
+    own = Path(machine["_dir"]) / tc["schism_cache"]
+    return own if own.is_file() else Path(src_dir) / "cmake" / tc["schism_cache"]
+
+
 def modulefile_text(machine: dict, toolchain: str) -> str:
     """Verbatim text of a toolchain's modulefile (UFS toolchains)."""
     tc = machine["toolchains"][toolchain]

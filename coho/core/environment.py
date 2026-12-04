@@ -46,21 +46,34 @@ class DtnRequiredError(RuntimeError):
 # Runtime environment guards
 # =============================================================================
 
+def _downloads_here() -> bool:
+    """True on a host where downloads may run: any host when the machine
+    profile says downloads: login (e.g. Gaea, whose login nodes reach the
+    internet), else only hosts whose name contains site dtn_hint."""
+    from coho.core.site import site
+    s = site()
+    if str(s.get("downloads", "dtn")).lower() == "login":
+        return True
+    hint = str(s.get("dtn_hint") or DTN_HOSTNAME_HINT).lower()
+    return hint in socket.gethostname().lower()
+
+
 def check_dtn(what: str = "This step"):
-    """Raise DtnRequiredError on a non-DTN host unless ALLOW_NON_DTN=1."""
+    """Raise DtnRequiredError where downloads may not run, unless
+    ALLOW_NON_DTN=1."""
+    from coho.core.site import site
     hostname = socket.gethostname()
-    if DTN_HOSTNAME_HINT in hostname.lower():
-        print(f"  Host check: '{hostname}' (DTN). OK.")
+    if _downloads_here():
+        print(f"  Host check: '{hostname}' may download. OK.")
         return
     if os.environ.get("ALLOW_NON_DTN") == "1":
         print("  Host check: not a DTN but ALLOW_NON_DTN=1 "
               "set. Proceeding.")
         return
+    host = site().get("dtn_host") or "the data transfer node"
     raise DtnRequiredError(
         f"'{hostname}' is not a DTN. {what} needs internet.\n"
-        f"  Run on the DTN: "
-        f"ssh hercules-dtn.hpc.msstate.edu "
-        f"&& conda activate coho_main\n"
+        f"  Run on the DTN: ssh {host} && conda activate coho_main\n"
         f"  Or bypass with: export ALLOW_NON_DTN=1"
     )
 
@@ -71,8 +84,7 @@ def is_dtn() -> bool:
     Non-raising counterpart of check_dtn(), used by postprocess steps that
     print an [N/A] line and skip instead of failing.
     """
-    return (DTN_HOSTNAME_HINT in socket.gethostname().lower()
-            or os.environ.get("ALLOW_NON_DTN") == "1")
+    return _downloads_here() or os.environ.get("ALLOW_NON_DTN") == "1"
 
 
 def dtn_skip(step: str):

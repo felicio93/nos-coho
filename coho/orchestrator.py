@@ -592,6 +592,10 @@ def main():
                         "ufs_schism, ufs_schism_ww3, ufs_schism_cice)")
     parser.add_argument("--id", dest="project_id",
                         help="--new-project: two-digit project id")
+    parser.add_argument("--machine", default=None,
+                        help="--new-project: machine profile "
+                             "(coho/build/machines/<name>.yaml), e.g. gaeac6; "
+                             "default hercules")
     parser.add_argument("--dir", dest="project_root",
                         help="--new-project: directory that will hold M<id>/")
     parser.add_argument(
@@ -605,7 +609,8 @@ def main():
         if not (args.model and args.project_id and args.project_root):
             parser.error("--new-project needs --model, --id and --dir")
         from coho.core.scaffold import new_project
-        new_project(args.model, args.project_id, Path(args.project_root))
+        new_project(args.model, args.project_id, Path(args.project_root),
+                    machine=args.machine)
         return
     if not args.config:
         parser.error("--config is required")
@@ -616,6 +621,8 @@ def main():
         sys.exit(1)
 
     cfg = load_config(config_dir)
+    from coho.core.site import configure as _configure_site
+    _configure_site(cfg)
     validate_config(cfg)
     if args.run:
         validate_only(args.phase, args.only, cfg)

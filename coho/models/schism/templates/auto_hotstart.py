@@ -44,6 +44,9 @@ IS_LAST_MONTH  = {{IS_LAST_MONTH}}
 NHOT_WRITE     = {{NHOT_WRITE}}
 MONTH          = r"{{MONTH}}"
 RUN_JOBNAME    = r"{{RUN_JOBNAME}}"
+# SLURM cluster option of the machine profile (site.slurm.clusters), e.g.
+# "-M c6" on Gaea; added to every sbatch / squeue / sacct / scancel by sh().
+SLURM_CLUSTER_OPT = r"{{SLURM_CLUSTER_OPT}}".strip()
 
 # --- Restart chaining (UFS-based models) ---
 # CHAIN_UFS_RESTARTS : copy DATM + mediator (CMEPS) restart files and write
@@ -109,7 +112,13 @@ def log(msg):
     print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {msg}", flush=True)
 
 
+_SLURM_CMDS = ("sbatch", "squeue", "sacct", "scancel")
+
+
 def sh(cmd):
+    word, _, rest = cmd.partition(" ")
+    if SLURM_CLUSTER_OPT and word in _SLURM_CMDS:
+        cmd = f"{word} {SLURM_CLUSTER_OPT} {rest}"
     r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
     return r.returncode, (r.stdout.strip() + "\n" + r.stderr.strip()).strip()
 
@@ -206,7 +215,8 @@ def submit(script):
         log(f"ERROR: sbatch {script} failed:\n{out}")
         sys.exit(1)
     log(out)
-    return out.split()[-1]
+    m = re.search(r"Submitted batch job (\d+)", out)   # "... on cluster c6"
+    return m.group(1) if m else out.split()[-1]
 
 
 def mirror_time_step():
@@ -441,7 +451,8 @@ def combine_output_stacks():
         log(f"ERROR: sbatch {COMBINE_OUTPUT_SBATCH} failed:\n{out}")
         sys.exit(1)
     log(f"Submitted combine_schout job: {out}")
-    comb_jobid = out.split()[-1]
+    m = re.search(r"Submitted batch job (\d+)", out)
+    comb_jobid = m.group(1) if m else out.split()[-1]
     while squeue_line_for(comb_jobname) is not None:
         log(f"  combine_schout ({comb_jobname}): waiting ... "
             f"(checking every {_COMBINE_POLL_SECONDS//60} min)")
