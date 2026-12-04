@@ -195,6 +195,13 @@ def recipe_hash(cfg: dict, target: str, code: str = "") -> str:
                        if "modulefile" in tc else None),
         "code": code,
     }
+    # A SCHISM cmake cache shipped next to the machine profile (Gaea) is part
+    # of the recipe; added only when there is one, so the fingerprints of
+    # machines using SCHISM's own caches (Hercules) do not change.
+    if t.get("kind") == "schism" and tc.get("schism_cache"):
+        own = Path(machine["_dir"]) / tc["schism_cache"]
+        if own.is_file():
+            parts["schism_cache_text"] = own.read_text()
     blob = json.dumps(parts, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
