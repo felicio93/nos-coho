@@ -17,7 +17,7 @@ toolchains:
       - stack-cray-mpich/8.1.30
       - stack-python/3.11.7
       - cmake/3.27.9
-      - netcdf-c
+      - netcdf-c/4.9.2
       - netcdf-fortran/4.6.1
     module_after:
       - module unload darshan-runtime cray-libsci
