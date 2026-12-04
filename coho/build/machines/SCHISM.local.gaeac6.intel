@@ -17,6 +17,12 @@ set(NetCDF_C_DIR  "$ENV{NETCDF_C_ROOT}"  CACHE PATH "Path to NetCDF C library")
 ###-x... would fall back to a generic path or refuse non-Intel processors)
 set(CMAKE_Fortran_FLAGS_RELEASE "-march=core-avx2 -O3 -no-prec-div -align all -assume buffered_io -assume byterecl" CACHE STRING "Fortran flags" FORCE)
 
-###MPI: the Cray wrappers link Cray MPICH themselves
+###MPI: the Cray wrappers link Cray MPICH themselves. FindMPI cannot query
+###cc (no -show), so C gets Cray MPICH's include dir and library directly
+###($MPICH_DIR, set by the cray-mpich module); Fortran is found through ftn.
 set(MPI_Fortran_COMPILER ftn CACHE PATH "MPI Fortran wrapper")
-set(MPI_C_COMPILER cc CACHE PATH "MPI C wrapper")
+if(DEFINED ENV{MPICH_DIR})
+  set(MPI_C_HEADER_DIR "$ENV{MPICH_DIR}/include" CACHE PATH "Cray MPICH include dir")
+  set(MPI_C_LIB_NAMES "mpi_intel" CACHE STRING "Cray MPICH library (Intel)")
+  set(MPI_mpi_intel_LIBRARY "$ENV{MPICH_DIR}/lib/libmpi_intel.so" CACHE FILEPATH "Cray MPICH library")
+endif()
