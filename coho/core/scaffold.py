@@ -476,6 +476,11 @@ def _machine_adapter(machine: str):
                               text)
             text = re.sub(r"\d+ cores per Hercules node",
                           f"{cpn} cores per {dst['name']} node", text)
+            env = [str(x) for x in (dst.get("job_env") or [])]
+            if env and not any(e in text for e in env):
+                text = re.sub(r"(?m)^(ulimit -s unlimited.*)$",
+                              lambda mm: mm.group(1) + "\n" + "\n".join(env),
+                              text, count=1)
             if extra:
                 text = re.sub(rf"(?m)^(#SBATCH (?:--partition=|-p ){re.escape(part)}.*)$",
                               lambda mm: mm.group(1) + "\n" + "\n".join(extra),

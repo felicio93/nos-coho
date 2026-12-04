@@ -47,6 +47,14 @@ site:
   dtn_host: ""
   conda_base: /ncrc/proj/nos-surge/Felicio.Cassalho/miniconda3   # envs.yaml of new projects
   exe_tag: GAEAC6                    # pschism_<exe_tag>_... (SCHISM_EXE_BASENAME of the cache)
+  # added to the job cards (run_test / run_comb) after "ulimit -s unlimited":
+  # larger Slingshot (libfabric CXI) buffers against OVERFLOW errors with
+  # thousands of ranks (from a working Gaea SCHISM card), no core dumps
+  job_env:
+    - ulimit -c 0
+    - export FI_CXI_DEFAULT_CQ_SIZE=1048576
+    - export FI_CXI_OFLOW_BUF_SIZE=8388608
+    - export FI_CXI_RX_MATCH_MODE=software
   mpi_python:                        # MPI Python jobs (plot_outputs frames):
     setup: []                        # conda's mpi4py with its own MPICH
     srun: srun --mpi=pmi2
