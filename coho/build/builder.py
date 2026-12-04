@@ -47,8 +47,9 @@ TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 # Files installed by partition_tools (fixed names, no executables: key)
 PARTITION_FILES = ("metis_prep", "gpmetis", "partition_offline.pl")
 
-_NETCDF_LINK = ("-I$NC/include -I$NF/include -L$NF/lib -L$NC/lib "
-                "-lnetcdf -lnetcdff")
+# NetCDF flags from nf-config / nc-config (exported by build_utils.sbatch):
+# the library folders differ between installations (lib or lib64)
+_NETCDF_LINK = ("-I$NC/include -I$NF/include $NF_FLIBS $NC_LIBS")
 
 
 def build_dir(cfg: dict, target: str) -> Path:

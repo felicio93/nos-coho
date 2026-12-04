@@ -27,6 +27,9 @@ echo "Build dir: $(pwd)"
 
 NC=$(nc-config --prefix)
 NF=$(nf-config --prefix)
+NF_FLIBS=$(nf-config --flibs)       # -L<lib dir> -lnetcdff ...
+NC_LIBS=$(nc-config --libs)         # -L<lib dir> -lnetcdf ...
+echo "NetCDF link flags: $NF_FLIBS $NC_LIBS"
 mkdir -p bin
 
 {{COMMANDS}}

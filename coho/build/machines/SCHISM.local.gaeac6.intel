@@ -13,9 +13,10 @@ set(NetCDF_FORTRAN_DIR "$ENV{NETCDF_FORTRAN_ROOT}" CACHE PATH "Path to NetCDF Fo
 set(NetCDF_C_DIR  "$ENV{NETCDF_C_ROOT}"  CACHE PATH "Path to NetCDF C library")
 
 ###Compile flags: the ifx set of SCHISM.local.stampede3 (no -no-prec-sqrt in
-###ifx) with -march=core-avx2, which runs the AVX2 code on AMD (-axCORE-AVX2 /
-###-x... would fall back to a generic path or refuse non-Intel processors)
-set(CMAKE_Fortran_FLAGS_RELEASE "-march=core-avx2 -O3 -no-prec-div -align all -assume buffered_io -assume byterecl" CACHE STRING "Fortran flags" FORCE)
+###ifx). No -march / -x: the Cray wrapper adds -march=core-avx2 for the
+###craype-x86-genoa target itself (AVX2 code that runs on AMD; -axCORE-AVX2 /
+###-x... would fall back to a generic path or refuse non-Intel processors).
+set(CMAKE_Fortran_FLAGS_RELEASE "-O3 -no-prec-div -align all -assume buffered_io -assume byterecl" CACHE STRING "Fortran flags" FORCE)
 
 ###MPI: the Cray wrappers link Cray MPICH themselves. FindMPI cannot query
 ###cc (no -show), so C gets Cray MPICH's include dir and library directly
