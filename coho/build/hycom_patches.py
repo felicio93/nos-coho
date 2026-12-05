@@ -58,8 +58,27 @@ _RJUNK = ("        rjunk=-3.e4*1.e-3+20\n",
 _TS_LAT_FLAG = ("        ts_lat=-9999 !flag\n",
                 "        ts_lat=rjunk-1 !flag (below rjunk)\n")
 
+# A latitude row with no wet point and no wet row NORTH of it (a box whose
+# northern edge is over land, e.g. Norton Sound up to 66N) made the stock
+# utility stop with 'Failed to find a valid T,S at lat pt'. Such a row now
+# takes the nearest wet row SOUTH of it (rows are filled south to north, so
+# that row is already valid).
+_TS_LAT_SOUTH = (
+    "            if(ifl==0) then\n"
+    "              write(11,*)'Failed to find a valid T,S at lat pt:',j,lat(1,j)\n",
+    "            if(ifl==0) then !no wet row north: nearest wet row south\n"
+    "              do jj=j-1,1,-1\n"
+    "                if(ts_lat(jj,1,1)>rjunk) then\n"
+    "                  ts_lat(j,:,1:2)=ts_lat(jj,:,1:2)\n"
+    "                  ifl=1; exit\n"
+    "                endif\n"
+    "              enddo !jj\n"
+    "            endif\n"
+    "            if(ifl==0) then\n"
+    "              write(11,*)'Failed to find a valid T,S at lat pt:',j,lat(1,j)\n")
+
 _NOSCALING = {
-    "gen_hotstart": _SCALE5 + [_RJUNK, _TS_LAT_FLAG],
+    "gen_hotstart": _SCALE5 + [_RJUNK, _TS_LAT_FLAG, _TS_LAT_SOUTH],
     "gen_3Dth":     _SCALE5 + [_RJUNK],
     "gen_nudge":    _SCALE5[:2] + [_RJUNK],       # nudge reads only T and S
 }
