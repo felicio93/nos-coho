@@ -350,6 +350,11 @@ def submit_gen_3Dth(cfg: dict, config_dir: Path) -> str:
             print(f"  {group_id}: gen_3Dth already complete, skipping.")
             continue
 
+        # one land mask per group (product changes inside a group, e.g.
+        # GLBy0.08 -> ESPC-D-V02 on 2024-09-05, change the mask)
+        from coho.models.schism.preprocess.hycom_mask import harmonize_masks
+        harmonize_masks(idir, f"{group_id}: ")
+
         # Write the group-specific .in file
         in_file = _write_3dth_in(idir, cfg, group_id)
         ceil    = stack_ceiling(cfg, group_id)
@@ -414,6 +419,9 @@ def submit_gen_nudge(cfg: dict, config_dir: Path) -> str:
         if (idir / "gen_nudge.done").exists():
             print(f"  {group_id}: gen_nudge already complete, skipping.")
             continue
+
+        from coho.models.schism.preprocess.hycom_mask import harmonize_masks
+        harmonize_masks(idir, f"{group_id}: ")
 
         # Write the group-specific .in file
         in_file = _write_nudge_in(idir, cfg, group_id)
