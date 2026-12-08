@@ -4,7 +4,7 @@ project (e.g. M37 = M74's 3D setup on M36's Unalakleet mesh).
 
     python utils/make_3d_project.py --root /work2/.../STOFS_3D_AK \
         --template 74 --mesh-from 36 --new 37 \
-        --start 2024-07-01 --end 2024-07-08 [--flags 5,5,4,4] \
+        --start 2024-07-01 --end 2024-07-07 [--flags 5,5,4,4] \
         [--nodes 15 --tasks 1200] [--dt 60]
 
 From the template (3D) project: config/*.yaml, bin/ (executables),
@@ -78,7 +78,8 @@ def main():
     ap.add_argument("--mesh-from", required=True)
     ap.add_argument("--new", required=True)
     ap.add_argument("--start", required=True)
-    ap.add_argument("--end", required=True)
+    ap.add_argument("--end", required=True,
+                    help="last day, included (2024-07-07 for one week)")
     ap.add_argument("--flags", default="5,5,4,4")
     ap.add_argument("--nodes", type=int, default=15)
     ap.add_argument("--tasks", type=int, default=1200)
@@ -101,9 +102,9 @@ def main():
             fail(f"{new} exists and holds files; remove it first")
         shutil.rmtree(new)
     d0, d1 = date.fromisoformat(a.start), date.fromisoformat(a.end)
-    ndays = (d1 - d0).days
+    ndays = (d1 - d0).days + 1          # end_date is included (one group)
     if ndays < 1:
-        fail("--end must be after --start")
+        fail("--end must not be before --start")
     flags = [int(v) for v in a.flags.split(",")]
     if len(flags) != 4 or flags[1] in (-4, -5):
         fail("--flags: 4 integers; use make_variant.py for ifltype -4/-5")
