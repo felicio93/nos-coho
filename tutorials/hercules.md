@@ -1283,6 +1283,15 @@ $PY utils/compare_runs.py argo --root $SWF_PROJ --runs 70 72 73 74 --out $OUT
 sbatch -A nos-surge -p hercules -N 1 -n 1 -c 40 --mem 200G -t 04:00:00 -J cmp -o $OUT/maps.log \
     --wrap "cd $WF && $PY utils/compare_runs.py maps --root $SWF_PROJ --runs 70 72 73 74 --out $OUT --vars temperature salinity verticalVelocity --every-hours 12 --max-mb 10 --dpi 90 --workers 24"
 ```
+`boundary` compares the vertical velocity near the open boundary (the
+open-boundary tests M37-M39): per node the RMS over time of the surface w and
+of the largest |w| in the column, against the distance from the open boundary
+(median and 90th percentile per bin, maps, `boundary_w.csv`, and a table of
+the band within `--near-km` against `--far-km`):
+```bash
+sbatch -A nos-surge -p hercules -N 1 -n 1 -c 8 --mem 64G -t 01:00:00 -J bw -o $OUT/boundary.log \
+    --wrap "cd $WF && $PY utils/compare_runs.py boundary --root $SWF_PROJ --runs 37 38 39 --labels control tides_only relaxed_vel --out $OUT"
+```
 `--labels` gives each run a name (same order as `--runs`). `maps` needs the
 `out2d`/3D outputs of every run; `timeseries` needs the `staout_*` files;
 `fixmaps` needs `inspect_mesh` to have run for each project.
