@@ -62,8 +62,14 @@ def write_bctides(out_path: Path, start_date, rnday: int,
                   constituents: list, tides, boundaries: list,
                   flags: list, tobc: list, sobc: list,
                   cutoff_depth: float = 50.0,
-                  add_earth_tidal: bool = True):
-    """Write one bctides.in file. Matches pyschism output format exactly."""
+                  add_earth_tidal: bool = True,
+                  vobc: list = None):
+    """Write one bctides.in file. Matches pyschism output format exactly.
+
+    ``vobc``: per boundary, [inflow, outflow] relaxation factors (0..1) of
+    the velocity for ifltype -4 (relax to uv3D.th.nc) and -5 (relax to
+    uv3D.th.nc + tides); unused for the other types.
+    """
     from datetime import datetime
     from coho.tidal.tpxo import TPXO
 
@@ -127,7 +133,11 @@ def write_bctides(out_path: Path, start_date, rnday: int,
                 for i in range(nond):
                     lines.append(f"{amp[i]: .6f} {phase[i]: .6f}")
 
-        if ifltype in (3, 5):
+        if ifltype in (-4, -5):
+            rin, rout = vobc[ibnd]
+            lines.append(f"{rin} {rout} !velocity relaxation for inflow, "
+                         f"outflow")
+        if ifltype in (3, 5, -5):
             for c in constituents:
                 uamp, uphase, vamp, vphase = tpxo.get_velocity(
                     c, vertices)
@@ -148,6 +158,30 @@ def write_bctides(out_path: Path, start_date, rnday: int,
 # =============================================================================
 # Main
 # =============================================================================
+
+def check_velocity_relaxation(flags: list, vobc) -> str:
+    """'' if the velocity relaxation settings fit the flags, else the
+    error. ifltype -4/-5 need an elevation b.c. (SCHISM aborts otherwise)
+    and a [inflow, outflow] pair in ``vobc`` for that boundary."""
+    relaxed = [i for i, f in enumerate(flags) if f[1] in (-4, -5)]
+    if not relaxed:
+        return ""
+    for i in relaxed:
+        if flags[i][0] == 0:
+            return (f"open bnd {i+1}: ifltype {flags[i][1]} needs an "
+                    f"elevation b.c. (iettype != 0)")
+    if not isinstance(vobc, list) or len(vobc) != len(flags):
+        return (f"ifltype -4/-5 needs vobc in schism.yaml: one [inflow, "
+                f"outflow] pair per boundary ({len(flags)}), got {vobc!r}")
+    for i in relaxed:
+        pair = vobc[i]
+        if (not isinstance(pair, (list, tuple)) or len(pair) != 2
+                or not all(isinstance(v, (int, float)) and 0 <= v <= 1
+                           for v in pair)):
+            return (f"vobc for open bnd {i+1} must be [inflow, outflow] "
+                    f"with values in 0..1, got {pair!r}")
+    return ""
+
 
 def run_gen_bctides(cfg: dict):
     from coho.tidal.tides import Tides
@@ -170,6 +204,7 @@ def run_gen_bctides(cfg: dict):
     tobc         = cfg.get("tobc",  [0.01] * len(flags))
     sobc         = cfg.get("sobc",  [0.01] * len(flags))
     cutoff       = float(cfg.get("tidal_cutoff_depth", 50.0))
+    vobc         = cfg.get("vobc")
     groups       = list_groups(cfg)
     grouping     = cfg.get("grouping", "monthly")
 
@@ -182,6 +217,11 @@ def run_gen_bctides(cfg: dict):
     print(f"  Boundaries   : {len(flags)}  flags: {flags}")
     print(f"  Groups       : {groups[0]} -> {groups[-1]}")
     print(f"{'='*60}\n")
+
+    err = check_velocity_relaxation(flags, vobc)
+    if err:
+        print(f"  ERROR: {err}")
+        sys.exit(1)
 
     # Read open boundary nodes once — same mesh for all groups
     print(f"  Reading open boundaries from {hgrid.name} ...")
@@ -225,6 +265,7 @@ def run_gen_bctides(cfg: dict):
                 tides        = tides,
                 boundaries   = boundaries,
                 flags        = flags,
+                vobc         = vobc,
                 tobc         = tobc,
                 sobc         = sobc,
                 cutoff_depth = cutoff,

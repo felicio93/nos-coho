@@ -13,7 +13,8 @@
 # Open boundary condition flags for each open boundary in hgrid.gr3 (in order).
 # Format: [[iettype, ifltype, itetype, isatype], ...]
 #   iettype: elevation   (0=none, 1=elev.th, 2=constant, 3=tidal, 4=th.nc, 5=tidal+th.nc)
-#   ifltype: velocity    (0=none, 1=flux.th, 2=constant, 3=tidal, 4=th.nc, 5=tidal+th.nc)
+#   ifltype: velocity    (0=none, 1=flux.th, 2=constant, 3=tidal, 4=th.nc, 5=tidal+th.nc;
+#                         -4/-5 = 4/5 relaxed instead of imposed, factors in vobc)
 #   itetype / isatype: must be 0 (no T/S in a barotropic model)
 # Tides only: TPXO elevation, no velocity condition (param.nml indvel = 1).
 open_boundary_flags: [[3, 0, 0, 0]]

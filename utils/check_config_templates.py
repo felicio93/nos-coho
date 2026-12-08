@@ -74,13 +74,13 @@ DEAD_KEYS = {
 
 SCHISM_KEYS = {
     "estuary_temp", "estuary_sal", "outside_temp", "outside_sal",
-    "open_boundary_flags", "tobc", "sobc", "tidal_constituents",
+    "open_boundary_flags", "tobc", "sobc", "vobc", "tidal_constituents",
     "tidal_cutoff_depth", "open_boundaries", "hycom_dt", "hycom_lon_shift",
     "nudge_stride",
     "nbin", "mne_bin", "chain_hotstart",
 }
 # schism_2d.yaml keys (it does not repeat the HYCOM/T-S SCHISM keys)
-SCHISM_2D_KEYS = {"open_boundary_flags", "tidal_constituents",
+SCHISM_2D_KEYS = {"open_boundary_flags", "vobc", "tidal_constituents",
                   "tidal_cutoff_depth", "chain_hotstart", "constant_gr3"}
 MODEL_KEYS = {
     "schism": set(),

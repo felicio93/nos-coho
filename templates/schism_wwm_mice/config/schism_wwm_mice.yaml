@@ -21,7 +21,8 @@ outside_sal:  0.0
 # Open boundary condition flags for each open boundary in hgrid.gr3 (in order).
 # Format: [[iettype, ifltype, itetype, isatype], ...]
 #   iettype: elevation   (0=none, 1=elev.th, 2=constant, 3=tidal, 4=th.nc, 5=tidal+th.nc)
-#   ifltype: velocity    (0=none, 1=flux.th, 2=constant, 3=tidal, 4=th.nc, 5=tidal+th.nc)
+#   ifltype: velocity    (0=none, 1=flux.th, 2=constant, 3=tidal, 4=th.nc, 5=tidal+th.nc;
+#                         -4/-5 = 4/5 relaxed instead of imposed, factors in vobc)
 #   itetype: temperature (0=none, 1=T.th, 2=constant, 4=th.nc)
 #   isatype: salinity    (0=none, 1=S.th, 2=constant, 4=th.nc)
 open_boundary_flags: [[5, 5, 4, 4], [5, 5, 4, 4]]
@@ -29,6 +30,9 @@ open_boundary_flags: [[5, 5, 4, 4], [5, 5, 4, 4]]
 # Tidal nudging relaxation factors per boundary (required when itetype/isatype != 0).
 tobc: [0.01, 0.01]   # temperature nudging factor per boundary
 sobc: [0.01, 0.01]   # salinity nudging factor per boundary
+# Velocity relaxation per boundary, [inflow, outflow] in 0..1 (1 = imposed),
+# required for ifltype -4 or -5 (SCHISM bctides.in 'rel1 rel2'), e.g.
+# vobc: [[0.5, 0.02], [0.5, 0.02]]
 
 # Tidal constituents for bctides.in.
 # Options:
