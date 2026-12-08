@@ -7,8 +7,10 @@ project (e.g. M37 = M74's 3D setup on M36's Unalakleet mesh).
         --start 2024-07-01 --end 2024-07-07 [--flags 5,5,4,4] \
         [--nodes 15 --tasks 1200] [--dt 60]
 
-From the template (3D) project: config/*.yaml, bin/ (executables),
-fix/param.nml, fix/run_test, fix/run_comb.
+From the template (3D) project: config/*.yaml, bin/ (executables) with the
+build/*.done markers (so the build phase rebuilds only the targets whose
+recipe changed since, e.g. after a HYCOM utility patch), fix/param.nml,
+fix/run_test, fix/run_comb.
 From the mesh project: fix/hgrid.gr3, hgrid.ll, station.in, source CSVs and
 config/domain.yaml.
 Then:
@@ -16,9 +18,9 @@ Then:
   schism.yaml    open_boundary_flags / tobc / sobc / open_boundaries for the
                  mesh's open boundaries (all get --flags); vobc dropped
   modelsetup     replicate_from = template, nudge_gr3 for this mesh
-  steps.yaml     setup: gen_vgrid, gen_partition, gen_nudge_gr3,
+  steps.yaml     build_executables (out-of-date targets only); setup: gen_vgrid, gen_partition, gen_nudge_gr3,
                  replicate_fix, inspect_mesh; downloads; preprocessing; run;
-                 plot_outputs. No build (bin/ copied), no observations/skill.
+                 plot_outputs. No observations/skill.
   param.nml      dt, verticalVelocity output on, nhot_write = run length
   run_test       nodes / tasks
 Run the setup steps in the order printed at the end: gen_nudge_gr3 must
@@ -116,6 +118,10 @@ def main():
     (new / "fix").mkdir(parents=True)
     shutil.copytree(tpl / "config", new / "config", symlinks=False)
     shutil.copytree(tpl / "bin", new / "bin", symlinks=True)
+    if (tpl / "build").is_dir():
+        (new / "build").mkdir()
+        for f in (tpl / "build").glob("*.done"):
+            shutil.copy2(f, new / "build" / f.name)
     for f in ("param.nml", "run_test", "run_comb"):
         shutil.copy2(tpl / "fix" / f, new / "fix" / f)
     for f in ("hgrid.gr3", "hgrid.ll", "station.in", "source_glofas.csv",
@@ -163,7 +169,7 @@ def main():
     # ---- steps.yaml -------------------------------------------------------
     p = cfg / "steps.yaml"
     s = p.read_text()
-    on = {"gen_vgrid", "gen_partition", "gen_nudge_gr3", "replicate_fix",
+    on = {"build_executables", "gen_vgrid", "gen_partition", "gen_nudge_gr3", "replicate_fix",
           "inspect_mesh", "download_hycom", "download_era5",
           "download_glofas", "aggregate_hycom", "gen_bctides", "gen_source",
           "gen_param", "gen_sflux", "gen_hotstart", "gen_3Dth", "gen_nudge",
@@ -210,6 +216,7 @@ def main():
     print(f"  run_test: -N {a.nodes} -n {a.tasks}")
     c = cfg
     print("Next (each on its own line):")
+    print(f"  coho --run --phase build --config {c}")
     for step in ("gen_vgrid", "gen_nudge_gr3", "replicate_fix",
                  "gen_partition", "inspect_mesh"):
         print(f"  coho --run --phase setup --only {step} --config {c}")
