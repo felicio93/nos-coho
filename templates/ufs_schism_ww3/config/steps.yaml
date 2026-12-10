@@ -22,16 +22,17 @@ build_executables: true
 # Setup — fix/ files made from the mesh, once per project (settings in
 # modelsetup.yaml). Runs after the build in --phase all, or alone with:
 #     coho --run --phase setup --config <config_dir>      (--only <step> for one)
-gen_vgrid:      false # fix/vgrid.in from fix/hgrid.gr3 and the vgrid: block (kept if present)
-replicate_fix:  false # property .gr3 files, tvd.prop, estuary.gr3 interpolated from
-                      # replicate_from (a project or fix folder covering this domain)
-gen_nudge_gr3:  false # fix/TEM_nudge.gr3 + SAL_nudge.gr3 along the open boundaries
-                      # (nudge_gr3; kept if present)
-gen_estuary:    true  # fix/estuary.gr3 + bin/*.in files for the HYCOM utilities
-gen_ww3_mesh:   true  # mesh.msh / mod_def.ww3 / ww3_ESMFmesh.nc from hgrid.ll (kept if in fix/)
-gen_ww3_points: true  # ww3_points.list from fix/station.in, one point per distinct lon/lat
-                      # (kept if present)
-inspect_mesh:   true  # Plot all fix/ input files + mesh resolution + vertical layers (SLURM)
+gen_vgrid:        true  # fix/vgrid.in from fix/hgrid.gr3 and the vgrid: block (kept if present)
+gen_constant_gr3: true  # constant-value property files from constant_gr3 (kept if present)
+replicate_fix:    false # property .gr3 files, tvd.prop, estuary.gr3 interpolated from
+                        # replicate_from (a project or fix folder covering this domain)
+gen_nudge_gr3:    true  # fix/TEM_nudge.gr3 + SAL_nudge.gr3 along the open boundaries
+                        # (nudge_gr3; kept if present)
+gen_estuary:      true  # fix/estuary.gr3 + bin/*.in files for the HYCOM utilities
+gen_ww3_mesh:     true  # mesh.msh / mod_def.ww3 / ww3_ESMFmesh.nc from hgrid.ll (kept if in fix/)
+gen_ww3_points:   true  # ww3_points.list from fix/station.in, one point per distinct lon/lat
+                        # (kept if present)
+inspect_mesh:     true  # Plot all fix/ input files + mesh resolution + vertical layers (SLURM)
 
 # Phase 1 — DTN only (requires internet access):
 download_hycom:  true
@@ -70,9 +71,9 @@ plot_hycom_outputs: true   # Verify + plot the inputs built from HYCOM (th files
 
 # WW3 modules (UFS-SCHISM+WW3 only):
 gen_ww3_shel: true   # Step WW3-A: generate ww3_shel.nml per group from fix/ww3_shel.nml
-                      # (dates, output cadences and restart interval updated per group)
+                        # (dates, output cadences and restart interval updated per group)
 gen_ww3_ounp: true   # Step WW3-B: generate ww3_ounp.inp per group from fix/ww3_ounp.inp
-                      # (start time and number of records updated per group)
+                        # (start time and number of records updated per group)
 
 # =============================================================================
 # Phase 4 — Run management

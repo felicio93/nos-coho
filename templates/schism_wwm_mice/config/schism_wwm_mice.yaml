@@ -40,7 +40,11 @@ sobc: [0.01, 0.01]   # salinity nudging factor per boundary
 #   'all'   : all 15 available in TPXO9:
 #              [M2, S2, N2, K2, K1, O1, P1, Q1, Mm, Mf, M4, MN4, MS4, 2N2, S1]
 #   list    : explicit subset, e.g. [M2, S2, K1, O1, N2, P1, Q1, K2, Mm, Mf]
-tidal_constituents: major
+# Default: the 8 major + Mf, Mm, 2N2, the ones with a mean TPXO9 amplitude of
+# 1 cm or more along an open boundary of the Alaska mesh (Mf 1.8 / 2.1 cm,
+# 2N2 1.1 cm Pacific, Mm 1.3 cm Arctic; overtides M4/MS4/MN4 < 0.5 cm there,
+# the model makes them itself on the shelf).
+tidal_constituents: [Q1, O1, P1, K1, N2, M2, S2, K2, Mf, Mm, 2N2]
 
 # Cutoff depth for applying earth tidal potential (metres).
 tidal_cutoff_depth: 50.0

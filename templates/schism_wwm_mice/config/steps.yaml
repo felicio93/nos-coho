@@ -23,14 +23,14 @@ build_executables: true
 # Setup — fix/ files made from the mesh, once per project (settings in
 # modelsetup.yaml). Runs after the build in --phase all, or alone with:
 #     coho --run --phase setup --config <config_dir>      (--only <step> for one)
-gen_vgrid:        false # fix/vgrid.in from fix/hgrid.gr3 and the vgrid: block (kept if present)
-gen_partition:    false # fix/partition.prop for run_test's compute cores (-n minus scribes),
+gen_vgrid:        true  # fix/vgrid.in from fix/hgrid.gr3 and the vgrid: block (kept if present)
+gen_partition:    true  # fix/partition.prop for run_test's compute cores (-n minus scribes),
                         # made with fix/vgrid.in (needs build target partition_tools)
                         # off: the reference meshes come with their partition.prop
-gen_constant_gr3: false # constant-value property files from constant_gr3 (kept if present)
+gen_constant_gr3: true  # constant-value property files from constant_gr3 (kept if present)
 replicate_fix:    false # property .gr3 files, tvd.prop, estuary.gr3 interpolated from
                         # replicate_from (a project or fix folder covering this domain)
-gen_nudge_gr3:    false # fix/TEM_nudge.gr3 + SAL_nudge.gr3 along the open boundaries
+gen_nudge_gr3:    true  # fix/TEM_nudge.gr3 + SAL_nudge.gr3 along the open boundaries
                         # (nudge_gr3; kept if present)
 gen_estuary:      true  # fix/estuary.gr3 + bin/*.in files for the HYCOM utilities
 gen_wwmbnd:       true  # fix/wwmbnd.gr3 from hgrid.gr3

@@ -122,7 +122,7 @@ def step_applies(step: str, model: str) -> bool:
     if model == "schism_2d" and step in NOT_2D_STEPS:
         return False
     if step == "gen_constant_gr3":
-        return model in ("schism", "schism_2d", "schism_wwm")
+        return True          # every model (UFS included since 2026-12)
     if step == "gen_partition":
         return model not in UFS
     if step in UFS_STEPS:

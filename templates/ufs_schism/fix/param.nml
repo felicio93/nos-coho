@@ -38,8 +38,8 @@
   nmarsh_types = 1
 
 ! Global output controls
-  nspool = 60 !1!80 !output step spool
-  ihfskip = 1440 !20!1920 !stack spool; every ihfskip steps will be put into 1_*, 2_*, etc...
+  nspool = 360 !output step spool: every 6 h at dt = 60 s
+  ihfskip = 1440 !one output file per day at dt = 60 s; stack spool; every ihfskip steps will be put into 1_*, 2_*, etc...
 /
 
 &OPT
@@ -164,7 +164,7 @@
 ! if indvel=0. To transition between eddying/non-eddying regimes, use
 ! indvel=0, ihorcon/=0, and ishapiro=-1 (requiring shapiro.gr3) or 2 (Smagorinsky-like filter).
 !-----------------------------------------------------------------------
-  ishapiro = 0 !options
+  ishapiro = 2 !options (2: strength 0.5*tanh(dt*grad*coef), coef from shapiro.gr3)
   niter_shap = 1 !needed if ishapiro/=0: # of iterations with Shapiro filter
   !shapiro0: Shapiro filter strength, needed only if ishapiro=1 or 2
   !If ishapiro=1, shapiro0 is the filter strength (max is 0.5).
@@ -429,7 +429,7 @@
 !-----------------------------------------------------------------------
   ihhat = 1
   inunfl = 0
-  h0 = 0.01     !min. water depth for wetting/drying [m]
+  h0 = 0.001    !min. water depth for wetting/drying [m]
   shorewafo = 0 !Matters only if USE_WWM
 
 !-----------------------------------------------------------------------

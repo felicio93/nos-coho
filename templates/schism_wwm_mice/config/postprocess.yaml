@@ -102,11 +102,11 @@ plot_outputs_vars:
   - {file_prefix: horizontalVelX, var_name: horizontalVelX,    label: "Horizontal Vel X (m/s)",       cmap: RdBu_r,  vmin: -1.5,    vmax: 1.5,    is_3d: true, layer: surface}
   - {file_prefix: horizontalVelY, var_name: horizontalVelY,    label: "Horizontal Vel Y (m/s)",       cmap: RdBu_r,  vmin: -1.5,    vmax: 1.5,    is_3d: true, layer: surface}
   - {file_prefix: verticalVelocity,     var_name: verticalVelocity,    label: "Vertical Velocity (m/s)",  cmap: RdBu_r,  vmin: -5.0e-4, vmax: 5.0e-4, is_3d: true, layer: surface}
-  - {file_prefix: waterDensity,         var_name: waterDensity,        label: "Water Density (kg/m³)",    cmap: viridis, vmin: 1015,    vmax: 1028,   is_3d: true, layer: surface}
-  - {file_prefix: diffusivity,          var_name: diffusivity,         label: "Diffusivity (m²/s)",       cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
-  - {file_prefix: viscosity,            var_name: viscosity,           label: "Viscosity (m²/s)",         cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
-  - {file_prefix: turbulentKineticEner, var_name: turbulentKineticEner, label: "TKE (m²/s²)",            cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
-  - {file_prefix: mixingLength,         var_name: mixingLength,        label: "Mixing Length (m)",        cmap: viridis, vmin: 0,       vmax: 0.5,    is_3d: true, layer: surface}
+  # - {file_prefix: waterDensity,         var_name: waterDensity,        label: "Water Density (kg/m³)",    cmap: viridis, vmin: 1015,    vmax: 1028,   is_3d: true, layer: surface}
+  # - {file_prefix: diffusivity,          var_name: diffusivity,         label: "Diffusivity (m²/s)",       cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
+  # - {file_prefix: viscosity,            var_name: viscosity,           label: "Viscosity (m²/s)",         cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
+  # - {file_prefix: turbulentKineticEner, var_name: turbulentKineticEner, label: "TKE (m²/s²)",            cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
+  # - {file_prefix: mixingLength,         var_name: mixingLength,        label: "Mixing Length (m)",        cmap: viridis, vmin: 0,       vmax: 0.5,    is_3d: true, layer: surface}
   # --- sea ice (param.nml iof_mice; 2D, in out2d) ---
   - {file_prefix: out2d,          var_name: iceTracer_2,       label: "Ice Concentration (-)",        cmap: Blues_r,  vmin: 0,      vmax: 1,      is_3d: false}
   - {file_prefix: out2d,          var_name: iceTracer_1,       label: "Ice Thickness, cell mean (m)", cmap: viridis,  vmin: 0,      vmax: 3,      is_3d: false}
@@ -138,11 +138,11 @@ plot_outputs_vars:
   - {file_prefix: horizontalVelX, var_name: horizontalVelX,    label: "Horizontal Vel X (m/s)",       cmap: RdBu_r,  vmin: -1.5,    vmax: 1.5,    is_3d: true, layer: surface}
   - {file_prefix: horizontalVelY, var_name: horizontalVelY,    label: "Horizontal Vel Y (m/s)",       cmap: RdBu_r,  vmin: -1.5,    vmax: 1.5,    is_3d: true, layer: surface}
   - {file_prefix: verticalVelocity,     var_name: verticalVelocity,    label: "Vertical Velocity (m/s)",  cmap: RdBu_r,  vmin: -5.0e-4, vmax: 5.0e-4, is_3d: true, layer: surface}
-  - {file_prefix: waterDensity,         var_name: waterDensity,        label: "Water Density (kg/m³)",    cmap: viridis, vmin: 1015,    vmax: 1028,   is_3d: true, layer: surface}
-  - {file_prefix: diffusivity,          var_name: diffusivity,         label: "Diffusivity (m²/s)",       cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
-  - {file_prefix: viscosity,            var_name: viscosity,           label: "Viscosity (m²/s)",         cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
-  - {file_prefix: turbulentKineticEner, var_name: turbulentKineticEner, label: "TKE (m²/s²)",            cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
-  - {file_prefix: mixingLength,         var_name: mixingLength,        label: "Mixing Length (m)",        cmap: viridis, vmin: 0,       vmax: 0.5,    is_3d: true, layer: surface}
+  # - {file_prefix: waterDensity,         var_name: waterDensity,        label: "Water Density (kg/m³)",    cmap: viridis, vmin: 1015,    vmax: 1028,   is_3d: true, layer: surface}
+  # - {file_prefix: diffusivity,          var_name: diffusivity,         label: "Diffusivity (m²/s)",       cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
+  # - {file_prefix: viscosity,            var_name: viscosity,           label: "Viscosity (m²/s)",         cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
+  # - {file_prefix: turbulentKineticEner, var_name: turbulentKineticEner, label: "TKE (m²/s²)",            cmap: viridis, vmin: 0,       vmax: 0.01,   is_3d: true, layer: surface}
+  # - {file_prefix: mixingLength,         var_name: mixingLength,        label: "Mixing Length (m)",        cmap: viridis, vmin: 0,       vmax: 0.5,    is_3d: true, layer: surface}
 
 # Date range for the GIF (null = whole run). Format YYYY-MM-DD.
 plot_outputs_start: null

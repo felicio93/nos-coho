@@ -37,8 +37,15 @@ Notes
   chained between groups.
 - `modelsetup.yaml` holds the settings of the setup phase (`vgrid:`,
   `replicate_from`/`replicate_depth`, `estuary_depth_threshold`,
-  `constant_gr3`) and only there. The `vgrid:` block is commented out, with
-  two complete examples (Alaska and STOFS-3D-Atlantic); `gen_vgrid` is off.
+  `constant_gr3`, `nudge_gr3`) and only there. The 3D models (`schism` and
+  every coupled model) share the Alaska configuration of M74: its `vgrid:`
+  (`opt_smooth_lean`, with the older Alaska and STOFS-3D-Atlantic grids as
+  commented examples), constant property files (`watertype` 6, `rough`
+  1e-4 m, `tvd.prop` 1, `shapiro.gr3` 0 for `ishapiro = 2`), a 1.5 deg /
+  1-day nudging zone on every open boundary, and the setup steps switched
+  on. Their `param.nml` copies share the SCHISM settings (no filter, `h0`
+  1 mm, 6-hourly output in daily files, no density/turbulence outputs);
+  keep them in step when changing one.
 - Run `python utils/check_config_templates.py` after editing a template (it
   also builds the master grids of both `vgrid:` examples).
 
