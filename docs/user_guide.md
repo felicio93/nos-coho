@@ -198,9 +198,11 @@ parameter, outputs, known issues) are in the study note
   `--check-fix` checks it) and `namelist.icepack`, from
   `templates/schism_mice/fix/`; `param.nml` with `nstep_ice` and the
   `iof_mice` outputs. Triangles only; `nws = 2`, `ihconsv = 1`.
-- **Snowfall**: `download_era5` also gets ERA5 `mean_snowfall_rate`, and
+- **Snowfall**: `download_era5` gets ERA5 `mean_snowfall_rate` for every
+  model (so a raw file serves an ice variant too), and for this model
   `gen_sflux` writes it as `srate` in `sflux_prc` (`0 <= srate <= prate`; the
-  ice module takes rain = `prate - srate`). Only for this model.
+  ice module takes rain = `prate - srate`). ERA5 files downloaded before
+  2026-12-10 lack it: `download_era5` stops and says so.
 - **Initial ice** (first group, `ihot_mice` in `fix/mice.nml`): `2` starts the
   ice from HYCOM: `download_hycom_ice` (DTN) gets `sic/sih/siu/siv` at
   `start_date` 00 UTC (GOFS 3.1 GLBy0.08 through 2024-09-04, ESPC-D-V02
@@ -790,7 +792,7 @@ Once per project, in this order; settings in `modelsetup.yaml`.
 |------|---------|--------|-------------|
 | `download_hycom` | DTN | all but 2 | daily SSH/TS/UV via OPeNDAP; corrupt days (<=3 in a row) are interpolated |
 | `download_hycom_ice` | DTN | I | HYCOM `sic/sih/siu/siv` at `start_date` 00 UTC -> `raw/hycom/ice/` (only when `fix/mice.nml` has `ihot_mice = 2`) |
-| `download_era5` | DTN | all | monthly ERA5 (CDS API); I also gets the snowfall rate |
+| `download_era5` | DTN | all | monthly ERA5 (CDS API), snowfall rate included (written to sflux for ice models) |
 | `download_glofas` | DTN | all | annual GloFAS discharge (EWDS) |
 | `aggregate_hycom` | SLURM array (waits) | all but 2 | daily -> `SSH_1/TS_1/UV_1` stacks per group, one job per group and variable on compute nodes (`slurm.aggregate_hycom_mem`/`_walltime`; `aggregate_hycom_mode: local` runs it in the terminal, also the fallback without `sbatch`); missing days inside a group are interpolated (<=3 in a row), otherwise that stack fails |
 | `plot_hycom`, `plot_sflux` | SLURM array | all (`plot_hycom` not 2) | debug GIFs |

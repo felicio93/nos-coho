@@ -36,7 +36,10 @@ Another model (--model, e.g. M11 = M10 as schism_wwm, M12 as schism_mice):
 - runs `coho --init`, then links the base group inputs file by file
   without param.nml (gen_param makes it for the new model); for ice models
   (mice / cice) hotstart.nc is a real copy, because gen_ice_hotstart adds
-  the ice fields to it in place;
+  the ice fields to it in place, and from a base without ice sflux/ is
+  left for gen_sflux (its sflux_prc needs the snowfall rate). raw/ stays
+  shared: ERA5 downloads include the snowfall rate since 2026-12-10 (an
+  older base file without it is reported by download_era5);
 - bin/ is not copied: the build phase installs the new model's executables
   (cached builds are reused).
 
@@ -99,10 +102,12 @@ def set_flags(config: Path, flags: list, vobc):
 def link_group(src: Path, dst: Path, skip: set, copy: set = frozenset(
         {"param.nml"})):
     """cp -rs src/. dst/ with the top-level files in ``copy`` copied and
-    those in ``skip`` left out."""
+    the top-level files or folders in ``skip`` left out."""
     n_link = 0
     for dirpath, dirnames, filenames in os.walk(src):
         rel = Path(dirpath).relative_to(src)
+        if rel == Path("."):
+            dirnames[:] = [d for d in dirnames if d not in skip]
         (dst / rel).mkdir(parents=True, exist_ok=True)
         for f in filenames:
             if rel == Path(".") and f in skip:
@@ -315,7 +320,10 @@ def make_model_variant(a, base: Path, new: Path, flags, vobc):
     subprocess.run(["coho", "--init", "--config", str(ncfg)], check=True)
 
     ice = "mice" in model or "cice" in model
+    base_ice = "mice" in base_model or "cice" in base_model
     skip = {"param.nml"} | ({"bctides.in", "bctides.done"} if flags else set())
+    if ice and not base_ice:
+        skip |= {"sflux"}          # the base's sflux_prc has no srate
     copy = {"hotstart.nc"} if ice else set()
     groups = sorted((base / f"I{a.base}").glob(f"I{a.base}_*"))
     for g in groups:
@@ -326,6 +334,7 @@ def make_model_variant(a, base: Path, new: Path, flags, vobc):
         n = link_group(g, dst, skip, copy)
         print(f"  {dst.name}: {n} links, param.nml left for gen_param"
               + (", hotstart.nc copied (ice)" if ice and (g / "hotstart.nc").exists() else "")
+              + (", sflux left for gen_sflux (snowfall)" if "sflux" in skip else "")
               + (", bctides.in left for gen_bctides" if flags else ""))
     print(f"Done. Next for M{a.new}: --phase build, --phase setup (keeps the "
           f"linked fix files, adds the {model} ones), --phase preprocess "

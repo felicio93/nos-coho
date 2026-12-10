@@ -21,9 +21,11 @@ Variables downloaded (ERA5 hourly single-level reanalysis):
     mean_surface_downward_long_wave_radiation_flux   -> msdwlwrf
     mean_surface_downward_short_wave_radiation_flux  -> msdwswrf
     mean_snowfall_rate              -> msr (or avg_tsrwe in newer API);
-                                       only for models with sea ice
-                                       (SNOWFALL_MODELS), whose sflux_prc
-                                       files carry srate
+                                       downloaded for every model, so one
+                                       raw file serves any model on the
+                                       domain; only models with sea ice
+                                       (SNOWFALL_MODELS) write it to
+                                       sflux_prc (srate)
 
 Domain: same bbox as the HYCOM download (lon_min/max, lat_min/max from
 domain.yaml) with a 0.5-degree buffer. CDS accepts east longitudes > 180,
@@ -84,7 +86,9 @@ def wants_snowfall(cfg: dict) -> bool:
 
 
 def cds_variables(cfg: dict) -> list:
-    return CDS_VARIABLES + ([SNOWFALL_VARIABLE] if wants_snowfall(cfg) else [])
+    """Always with the snowfall rate: small, and a later ice model (or a
+    variant sharing raw/) can use the same file."""
+    return CDS_VARIABLES + [SNOWFALL_VARIABLE]
 
 
 def has_snowfall(path: Path) -> bool:
@@ -318,11 +322,17 @@ def run_download_era5(cfg: dict):
 
         if out_path.exists() and out_path.stat().st_size > 0:
             if wants_snowfall(cfg) and not has_snowfall(out_path):
+                shared = (mdir / "raw").is_symlink() or out_path.is_symlink() \
+                    or (mdir / "raw" / "era5").is_symlink()
                 print(f"\n--- {ym}: ERROR: {out_path.name} has no snowfall "
                       f"rate (msr), which model_type "
-                      f"{cfg.get('model_type')} needs. Move it aside "
+                      f"{cfg.get('model_type')} needs (downloaded before "
+                      f"snowfall was always requested). Move it aside "
                       f"(e.g. to {out_path.name}.nosnow) and re-run to "
-                      f"download the month again.")
+                      f"download the month again."
+                      + (" raw/ is shared with another project (a link): "
+                         "give this project its own raw/era5 instead, and "
+                         "keep the other project's file." if shared else ""))
                 failed.append(ym)
                 prog.update(ym)
                 continue
