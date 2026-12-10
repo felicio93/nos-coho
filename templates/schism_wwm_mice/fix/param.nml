@@ -687,9 +687,11 @@
 !----------------------------------------------------------------------
 ! Coupling step with ICE module.
 !----------------------------------------------------------------------
-  nstep_ice = 1 !call ice module every nstep_ice steps of SCHISM (ice dt = dt*nstep_ice).
+  nstep_ice = 10 !call ice module every nstep_ice steps of SCHISM (ice dt = dt*nstep_ice).
+               !10 at dt = 60 s: a 600 s ice step, as M51 (Alaska mesh, Oct 2025, stable).
                !The mEVP solver does mevp_rheol_steps iterations (mice.nml) per ice
-               !step: on a large mesh a larger nstep_ice (e.g. 4-8) saves much time.
+               !step, so the ice cost falls almost in proportion to nstep_ice; keep
+               !dt*nstep_ice an ice step of about 10 min (change it with dt).
 
 
 !----------------------------------------------------------------------
