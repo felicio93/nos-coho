@@ -1028,6 +1028,25 @@ Check `param.nml` before relying on a file: `shapiro.gr3` is read with
 the Smagorinsky-like filter, strength = 0.5 tanh(dt |grad u| coef)); `tvd.prop`
 applies with `itr_met = 3/4`, and only where the total depth >= `h_tvd`.
 
+`utils/make_variant.py` does the above in one command, and also makes the
+same run as another model (coupled waves or ice, or UFS) on the base's mesh
+and inputs:
+
+```bash
+python utils/make_variant.py --root $R --base 10 --new 11 --model schism_wwm
+python utils/make_variant.py --root $R --base 10 --new 12 --model schism_mice
+```
+
+With `--model` it creates the project from the model's template on the
+base's machine, carries over what the base changed from its own template
+(dates, grouping, SLURM values, `domain.yaml`, setup / postprocess / model
+yaml blocks, `param.nml` values, the `run_test` size), links the other base
+`fix/` files, `raw/` and the group inputs, and leaves `param.nml` for
+`gen_param` (a real copy of `hotstart.nc` for ice models: `gen_ice_hotstart`
+writes into it). Then run the build, setup, preprocess and run phases of the
+new project; finished steps are skipped. A UFS `run_test` has to be sized
+by hand.
+
 ---
 
 ## Sentinels, resuming and `--refresh`
