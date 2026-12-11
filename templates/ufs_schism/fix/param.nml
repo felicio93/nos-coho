@@ -786,19 +786,19 @@
 !-----------------------------------------------------------------------
   iof_hydro(1) = 1 !0: off; 1: on - elev. [m]  {elevation}  2D
   iof_hydro(2) = 1 !air pressure [Pa]  {airPressure}  2D
-  iof_hydro(3) = 0 !air temperature [C] {airTemperature}  2D
-  iof_hydro(4) = 0 !Specific humidity [-] {specificHumidity}  2D
-  iof_hydro(5) = 0 !Net downward solar (shortwave) radiation after albedo [W/m/m] {solarRadiation}  2D
-  iof_hydro(6) = 0 !sensible flux (positive upward) [W/m/m]  {sensibleHeat}  2D
-  iof_hydro(7) = 0 !latent heat flux (positive upward) [W/m/m] {latentHeat}  2D
-  iof_hydro(8) = 0 !upward longwave radiation (positive upward) [W/m/m] {upwardLongwave}  2D
-  iof_hydro(9) = 0 !downward longwave radiation (positive downward) [W/m/m] {downwardLongwave}  2D
-  iof_hydro(10) = 0 !total flux=-flsu-fllu-(radu-radd) [W/m/m] {totalHeat}  2D
-  iof_hydro(11) = 0 !evaporation rate [kg/m/m/s] {evaporationRate}  2D
+  iof_hydro(3) = 1 !air temperature [C] {airTemperature}  2D
+  iof_hydro(4) = 1 !Specific humidity [-] {specificHumidity}  2D
+  iof_hydro(5) = 1 !Net downward solar (shortwave) radiation after albedo [W/m/m] {solarRadiation}  2D
+  iof_hydro(6) = 1 !sensible flux (positive upward) [W/m/m]  {sensibleHeat}  2D
+  iof_hydro(7) = 1 !latent heat flux (positive upward) [W/m/m] {latentHeat}  2D
+  iof_hydro(8) = 1 !upward longwave radiation (positive upward) [W/m/m] {upwardLongwave}  2D
+  iof_hydro(9) = 1 !downward longwave radiation (positive downward) [W/m/m] {downwardLongwave}  2D
+  iof_hydro(10) = 1 !total flux=-flsu-fllu-(radu-radd) [W/m/m] {totalHeat}  2D
+  iof_hydro(11) = 1 !evaporation rate [kg/m/m/s] {evaporationRate}  2D
   iof_hydro(12) = 1 !precipitation rate [kg/m/m/s] {precipitationRate}  2D
   iof_hydro(13) = 0 !Bottom stress vector [kg/m/s^2(Pa)] {bottomStressX,Y}  2D vector
   iof_hydro(14) = 1 !wind velocity vector [m/s] {windSpeedX,Y}  2D vector
-  iof_hydro(15) = 0 !wind stress vector [m^2/s/s] {windStressX,Y}  2D vector
+  iof_hydro(15) = 1 !wind stress vector [m^2/s/s] {windStressX,Y}  2D vector
   iof_hydro(16) = 0 !depth-averaged vel vector [m/s] {depthAverageVelX,Y}  2D vector
   iof_hydro(17) = 1 !vertical velocity [m/s] {verticalVelocity}  3D
   iof_hydro(18) = 1 !water temperature [C] {temperature}  3D
