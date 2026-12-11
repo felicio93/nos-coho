@@ -24,7 +24,7 @@ the field plots.
 postprocess.yaml keys (all optional):
   river_flow_cmap            RdYlBu_r   colour map of every map (blue -> red)
   river_flow_background_lim  [-200, 50] elevation range of the grey background (m)
-  river_flow_marker_size     28
+  river_flow_marker_size     14
   river_flow_dpi             200
   plus the shared isobaths, plot_padding_deg and plot_zooms.
 
@@ -179,7 +179,7 @@ def _figure(cfg, tri, depth, extent, title, values, xs, ys, kind,
             pass
 
     cmap = cfg.get("river_flow_cmap", "RdYlBu_r")
-    s = float(cfg.get("river_flow_marker_size", 28))
+    s = float(cfg.get("river_flow_marker_size", 14))
     v = np.asarray(values, dtype="f8")
     ok = np.isfinite(v)
     if kind == "flow":
@@ -197,9 +197,6 @@ def _figure(cfg, tri, depth, extent, title, values, xs, ys, kind,
     # plotted low to high so the largest values sit on top
     order = np.argsort(np.where(ok, v, -np.inf))
     order = order[ok[order]]
-    # white halo under each marker so it shows on black and white ground
-    ax.scatter(xs[order], ys[order], s=s * 2.0, c="white", linewidths=0,
-               zorder=5)
     sc = ax.scatter(xs[order], ys[order], c=v[order], cmap=cmap, norm=norm,
                     s=s, edgecolor="k", linewidth=0.4, zorder=6)
     cbar = fig.colorbar(sc, ax=ax, location="right", pad=0.02,

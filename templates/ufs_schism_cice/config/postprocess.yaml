@@ -260,5 +260,5 @@ collocate_argo_plot_skill_s: 20
 # -----------------------------------------------------------------------------
 river_flow_cmap: RdYlBu_r            # blue (low) -> red (high), all maps
 river_flow_background_lim: [-200, 50] # elevation range of the grey background (m)
-river_flow_marker_size: 28
+river_flow_marker_size: 14
 river_flow_dpi: 200
