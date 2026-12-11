@@ -23,6 +23,11 @@ local libs = {
   "crtm/3.1.3",
 }
 for _, m in ipairs(libs) do load(m) end
+-- NCEPLIBS-sp: not in spack-stack 2.1.1 (merged into ip 5), but UFS-Coastal's
+-- top-level CMakeLists.txt requires it for every app (only UFSATM/UPP link
+-- it). Built once from https://github.com/NOAA-EMC/NCEPLIBS-sp v2.5.0 with
+-- the compilers above (cmake -DOPENMP=OFF), installed here:
+prepend_path("CMAKE_PREFIX_PATH", "/ncrc/proj/nos-surge/Felicio.Cassalho/libs/sp-2.5.0")
 
 unload("darshan-runtime")
 unload("cray-libsci")
