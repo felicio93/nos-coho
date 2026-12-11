@@ -482,6 +482,11 @@ def _machine_adapter(machine: str):
                               lambda mm: mm.group(1) + "\n" + "\n".join(env),
                               text, count=1)
             if extra:
+                # the site's cluster / QOS replace the template's (e.g. a
+                # Hercules --qos=windfall would keep a Gaea run at the lowest
+                # priority)
+                text = re.sub(r"(?m)^#SBATCH (?:--qos[= ]|-q |--clusters[= ]|-M ).*\n?",
+                              "", text)
                 text = re.sub(rf"(?m)^(#SBATCH (?:--partition=|-p ){re.escape(part)}.*)$",
                               lambda mm: mm.group(1) + "\n" + "\n".join(extra),
                               text, count=1)
