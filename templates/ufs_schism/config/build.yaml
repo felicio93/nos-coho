@@ -19,18 +19,32 @@ build:
     schism:
       repo: https://github.com/schism-dev/schism.git
       ref: master
-    ufs-coastal:
+    # UFS-Coastal with SCHISM and its ESMF cap moved to upstream master
+    # (build.sources.<name>.submodules): UFS-Coastal's pins (SCHISM 0391dc2,
+    # cap 2bbedcf) lack the cap's srad/fluxprc fix (schism-esmf 4853d7a:
+    # albedo re-applied at every step of a coupling interval), the WW3 fix
+    # (SCHISM 391c5891) and the CICE salt-flux fix (48abc23e). Same SCHISM
+    # as the standalone models. SCHISM master renamed USE_ATMOS/USE_WW3/
+    # USE_CICE to UFS_* (e49b8e04) and ignores the old names; param.nml uses
+    # nbdef (449df95b).
+    ufs-coastal-schism:
       repo: https://github.com/oceanmodeling/ufs-coastal.git
       ref: feature/coastal_app
+      submodules:
+        SCHISM-interface/SCHISM:
+          repo: https://github.com/schism-dev/schism.git
+          ref: master
+        SCHISM-interface/SCHISM-ESMF:
+          ref: master
 
   targets:
     ufs_datm2sch:
       kind: ufs
-      source: ufs-coastal
+      source: ufs-coastal-schism
       toolchain: ufs_esmf890
       compile_id: datm2sch
       exe_key: ufs_schism
-      make_opt: "-DAPP=CSTLS -DUSE_ATMOS=ON -DPREC_EVAP=ON -DNO_PARMETIS=ON -DOLDIO=ON -DPDLIB=ON -DBUILD_TOOLS=ON"
+      make_opt: "-DAPP=CSTLS -DUFS_ATMOS=ON -DPREC_EVAP=ON -DNO_PARMETIS=ON -DOLDIO=ON -DPDLIB=ON -DBUILD_TOOLS=ON"
 
     # HYCOM utilities: _noscaling (float HYCOM data) and _noscaling_lonshift
     # (HYCOM 0-360 -> mesh -180..180); the right one is chosen at run time

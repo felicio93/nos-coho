@@ -228,7 +228,7 @@
 ! in the code (not working for ics=2 yet).
 !-----------------------------------------------------------------------
   imm = 0
-  ibdef = 10 !needed if imm=1; # of steps used in deformation (UFS-Coastal's SCHISM copy predates SCHISM 449df95b, which renamed it nbdef)
+  nbdef = 10 !needed if imm=1; # of steps used in deformation (named ibdef before SCHISM 449df95b; the UFS builds use SCHISM master, see build.yaml)
 
 !-----------------------------------------------------------------------
 ! Reference latitude for beta-plane approximation when ncor=1 (not used if ics=2)

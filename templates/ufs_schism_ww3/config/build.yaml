@@ -19,18 +19,32 @@ build:
     schism:
       repo: https://github.com/schism-dev/schism.git
       ref: master
-    ufs-coastal:
+    # UFS-Coastal with SCHISM and its ESMF cap moved to upstream master
+    # (build.sources.<name>.submodules): UFS-Coastal's pins (SCHISM 0391dc2,
+    # cap 2bbedcf) lack the cap's srad/fluxprc fix (schism-esmf 4853d7a:
+    # albedo re-applied at every step of a coupling interval), the WW3 fix
+    # (SCHISM 391c5891) and the CICE salt-flux fix (48abc23e). Same SCHISM
+    # as the standalone models. SCHISM master renamed USE_ATMOS/USE_WW3/
+    # USE_CICE to UFS_* (e49b8e04) and ignores the old names; param.nml uses
+    # nbdef (449df95b).
+    ufs-coastal-schism:
       repo: https://github.com/oceanmodeling/ufs-coastal.git
       ref: feature/coastal_app
+      submodules:
+        SCHISM-interface/SCHISM:
+          repo: https://github.com/schism-dev/schism.git
+          ref: master
+        SCHISM-interface/SCHISM-ESMF:
+          ref: master
 
   targets:
     ufs_datm2sch2ww3:
       kind: ufs
-      source: ufs-coastal
+      source: ufs-coastal-schism
       toolchain: ufs_esmf890
       compile_id: datm2sch2ww3
       exe_key: ufs_schism_ww3
-      make_opt: "-DAPP=CSTLSW -DUSE_WW3=ON -DUSE_ATMOS=ON -DPREC_EVAP=ON -DNO_PARMETIS=ON -DOLDIO=ON -DPDLIB=ON -DBUILD_TOOLS=ON"
+      make_opt: "-DAPP=CSTLSW -DUFS_WW3=ON -DUFS_ATMOS=ON -DPREC_EVAP=ON -DNO_PARMETIS=ON -DOLDIO=ON -DPDLIB=ON -DBUILD_TOOLS=ON"
       install_tools: [ww3_ounp, ww3_grid]   # taken from the UFS build (build/bin);
                                       # ww3_grid has the model's switches (SCRIP)
 
