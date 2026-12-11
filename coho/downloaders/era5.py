@@ -77,8 +77,10 @@ CDS_VARIABLES = [
 SNOWFALL_VARIABLE = "mean_snowfall_rate"
 
 # Models whose sflux_prc files need the snowfall rate (srate): SCHISM's
-# multi-class ice module splits prate into rain and snow with it.
-SNOWFALL_MODELS = ("schism_mice", "schism_wwm_mice")
+# multi-class ice module splits prate into rain and snow with it; for UFS
+# CICE it goes to the DATM forcing (SRATE_surface -> Faxa_snow; CICE's cap
+# needs coho/build/patches/cice_coastal_snow.patch to use it).
+SNOWFALL_MODELS = ("schism_mice", "schism_wwm_mice", "ufs_schism_cice")
 
 
 def wants_snowfall(cfg: dict) -> bool:

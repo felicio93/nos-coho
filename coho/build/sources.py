@@ -22,6 +22,17 @@ inside UFS-Coastal to an upstream SCHISM commit::
 `repo` defaults to the submodule's own remote. Use a source name of its own
 for such a variant: the checkout directory is named after the source, so
 other projects' checkouts are not touched.
+
+A source can also carry patches kept in coho (coho/build/patches/, or an
+absolute path), applied with `git apply` inside a directory of the checkout
+after the checkout and the submodule overrides::
+
+      patches:
+        - {dir: CICE-interface/CICE, file: cice_coastal_snow.patch}
+
+Before the next update they are reverted (`git apply -R`), so the checkout
+counts as clean; their text is part of the build recipe hash. Give a patched
+variant its own source name too, so that unpatched projects do not share it.
 """
 
 import subprocess
@@ -97,6 +108,46 @@ def _override_submodule(dest: Path, path: str, spec: dict) -> dict:
             "ref": spec["ref"], "commit": commit, "describe": describe}
 
 
+PATCH_DIR = Path(__file__).resolve().parent / "patches"
+
+
+def patch_file(spec: dict) -> Path:
+    p = Path(str(spec["file"]))
+    return p if p.is_absolute() else PATCH_DIR / p
+
+
+def _revert_patches(dest: Path, patches: list):
+    """Take out the patches still applied from an earlier sync."""
+    for spec in patches:
+        d, f = dest / spec["dir"], patch_file(spec)
+        if not d.exists() or not f.is_file():
+            continue
+        if _git(["apply", "-R", "--check", str(f)], cwd=d,
+                check=False).returncode == 0:
+            _git(["apply", "-R", str(f)], cwd=d)
+            print(f"  reverted patch {f.name} in {spec['dir']}")
+
+
+def _apply_patches(dest: Path, patches: list) -> list:
+    import hashlib
+    done = []
+    for spec in patches:
+        d, f = dest / spec["dir"], patch_file(spec)
+        if not f.is_file():
+            print(f"  ERROR: patch {f} not found")
+            sys.exit(1)
+        r = _git(["apply", "--check", str(f)], cwd=d, check=False)
+        if r.returncode != 0:
+            print(f"  ERROR: patch {f.name} does not apply to {spec['dir']} "
+                  f"(upstream changed?):\n  {(r.stderr or '').strip()}")
+            sys.exit(1)
+        _git(["apply", str(f)], cwd=d)
+        print(f"  applied patch {f.name} in {spec['dir']}")
+        done.append({"file": f.name, "dir": spec["dir"],
+                     "sha256": hashlib.sha256(f.read_bytes()).hexdigest()})
+    return done
+
+
 def sync_source(cfg: dict, name: str) -> dict:
     """Clone or update source `name` and check out its ref.
 
@@ -107,7 +158,8 @@ def sync_source(cfg: dict, name: str) -> dict:
     src  = cfg["build"]["sources"][name]
     dest = source_dir(cfg, name)
     subs = src.get("submodules") or {}
-    key  = (str(dest), src["ref"], repr(sorted(subs.items())))
+    patches = src.get("patches") or []
+    key  = (str(dest), src["ref"], repr(sorted(subs.items())), repr(patches))
     if key in _SYNCED:
         return _SYNCED[key]
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -122,6 +174,7 @@ def sync_source(cfg: dict, name: str) -> dict:
         if origin != src["repo"]:
             print(f"  WARNING: {dest} has origin {origin}, but build.sources."
                   f"{name}.repo is {src['repo']}")
+        _revert_patches(dest, patches)
         dirty = _dirty(dest, skip=subs)
         for path in subs:
             if (dest / path / ".git").exists() and _dirty(dest / path):
@@ -142,6 +195,7 @@ def sync_source(cfg: dict, name: str) -> dict:
          capture=False)
     overrides = {path: _override_submodule(dest, path, spec)
                  for path, spec in subs.items()}
+    applied = _apply_patches(dest, patches)
 
     out = lambda *a: _git(list(a), cwd=dest).stdout.strip()
     info = {
@@ -156,6 +210,8 @@ def sync_source(cfg: dict, name: str) -> dict:
     }
     if overrides:
         info["submodule_overrides"] = overrides
+    if applied:
+        info["patches"] = applied
     print(f"  {name}: {src['ref']} -> {commit[:8]} ({info['describe']})")
     _SYNCED[key] = info
     return info

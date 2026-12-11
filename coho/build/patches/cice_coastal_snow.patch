@@ -1,0 +1,22 @@
+diff --git a/cicecore/drivers/nuopc/cmeps/ice_import_export.F90 b/cicecore/drivers/nuopc/cmeps/ice_import_export.F90
+index 3bce39a..9678d9f 100644
+--- a/cicecore/drivers/nuopc/cmeps/ice_import_export.F90
++++ b/cicecore/drivers/nuopc/cmeps/ice_import_export.F90
+@@ -609,8 +609,15 @@ subroutine ice_import( importState, rc )
+              swidf(i,j,iblk)         = aflds(i,j,13,iblk)
+              flw  (i,j,iblk)         = aflds(i,j,14,iblk)
+              if (coastal_coupled) then
+-                frain(i,j,iblk)         = abs(max(aflds(i,j,15,iblk),c0))
+-                fsnow(i,j,iblk)         = abs(min(aflds(i,j,15,iblk),c0))
++                ! nos-coho patch (cice_coastal_snow): Faxa_rain is the total
++                ! precipitation and Faxa_snow (16) its snowfall part when the
++                ! atmosphere sends it (DATM ERA5 mode with a snowfall stream);
++                ! otherwise Faxa_snow stays 0 and the coastal sign convention
++                ! (negative Faxa_rain = snow) applies as before.
++                fsnow(i,j,iblk)         = max(aflds(i,j,16,iblk),c0) &
++                                        + abs(min(aflds(i,j,15,iblk),c0))
++                frain(i,j,iblk)         = max(max(aflds(i,j,15,iblk),c0) &
++                                        - max(aflds(i,j,16,iblk),c0), c0)
+              else
+                 frain(i,j,iblk)         = aflds(i,j,15,iblk)
+                 fsnow(i,j,iblk)         = aflds(i,j,16,iblk)

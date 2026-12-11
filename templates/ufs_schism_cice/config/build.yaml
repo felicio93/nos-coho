@@ -33,6 +33,12 @@ build:
           ref: master
         SCHISM-interface/SCHISM-ESMF:
           ref: master
+      # CICE's coastal mode takes snow only from a negative Faxa_rain; the
+      # patch makes it use Faxa_snow (DATM SRATE_surface, ERA5 snowfall):
+      # rain = total - snow. Kept in coho/build/patches; applied to this
+      # checkout only (own source name), reverted before each update.
+      patches:
+        - {dir: CICE-interface/CICE, file: cice_coastal_snow.patch}
 
   targets:
     # DATM + SCHISM + CICE (app CSTLSC).

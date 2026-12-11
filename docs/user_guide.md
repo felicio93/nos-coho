@@ -536,6 +536,24 @@ Give such a variant its own source name: the checkout directory is named after
 the source, so other projects' checkouts are untouched. `BUILD_INFO.yaml`
 records the override commits.
 
+**Patches.** A source can also list patches kept in coho
+(`coho/build/patches/`), applied with `git apply` inside a directory of the
+checkout after the checkout and the overrides, and reverted before the next
+update (so the checkout counts as clean). Their text is part of the recipe
+hash, and `BUILD_INFO.yaml` records them. `ufs_schism_cice` uses
+`cice_coastal_snow.patch`: CICE's coastal mode took snow only from a
+negative `Faxa_rain`, so ERA5 forcing gave no snow; with the patch it uses
+`Faxa_snow` (DATM `SRATE_surface`, from ERA5 `msr` through `sflux_prc`
+`srate`) and rain = total - snow. A patched source must not be shared with
+unpatched projects:
+
+```yaml
+    ufs-coastal-cice:
+      ...
+      patches:
+        - {dir: CICE-interface/CICE, file: cice_coastal_snow.patch}
+```
+
 **`compile_definitions`** (UFS targets): preprocessor macros added to every
 directory of the build through `-DCMAKE_PROJECT_INCLUDE` (a two-line cmake file
 in the build directory). Use it for a macro a component's CMakeLists would

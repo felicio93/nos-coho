@@ -62,7 +62,21 @@ VAR_META = {
         "Downward Long-Wave Radiation Flux", "W m-2"),
     "MSLMA_meansealevel": (
         "Pressure Reduced to MSL", "Pa"),
+    "SRATE_surface": (
+        "Snowfall Rate (water equivalent, part of PRATE)", "kg m-2 s-1"),
 }
+
+# Models with sea ice also get the snowfall rate (sflux_prc srate, ERA5 msr):
+# DATM stream "SRATE_surface Faxa_snow"; Faxa_rain stays the total.
+SNOW_TO_DATM = {"srate": "SRATE_surface"}
+
+
+def datm_variables(cfg: dict) -> dict:
+    from coho.downloaders.era5 import wants_snowfall
+    v = dict(SFLUX_TO_DATM)
+    if wants_snowfall(cfg):
+        v.update(SNOW_TO_DATM)
+    return v
 
 
 def _datm_out_path(cfg: dict, group_id: str) -> Path:
@@ -146,7 +160,8 @@ def gen_datm_group(cfg: dict, group_id: str):
     total_days = ndays + 1
 
     # Accumulate hourly data per sflux variable
-    chunks = {k: [] for k in SFLUX_TO_DATM.keys()}
+    variables = datm_variables(cfg)
+    chunks = {k: [] for k in variables.keys()}
 
     for day in range(1, total_days + 1):
         air = sflux_dir / f"sflux_air_1.{day}.nc"
@@ -174,6 +189,8 @@ def gen_datm_group(cfg: dict, group_id: str):
         _append_day("spfh",  air, chunks["spfh"])
         _append_day("prmsl", air, chunks["prmsl"])
         _append_day("prate", prc, chunks["prate"])
+        if "srate" in chunks:
+            _append_day("srate", prc, chunks["srate"])
         _append_day("dswrf", rad, chunks["dswrf"])
         _append_day("dlwrf", rad, chunks["dlwrf"])
 
@@ -235,7 +252,7 @@ def gen_datm_group(cfg: dict, group_id: str):
         dsv.long_name = "Data source (2=ERA5)"
         dsv[:]        = np.full((ny, nx), 2, dtype=np.byte)
 
-        for sflux_name, datm_name in SFLUX_TO_DATM.items():
+        for sflux_name, datm_name in variables.items():
             long_name, units = VAR_META[datm_name]
             v         = nc.createVariable(
                 datm_name, "f4", ("time", "y", "x"),

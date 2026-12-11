@@ -151,6 +151,20 @@ def validate_build(cfg: dict) -> list:
             errs.append(f"build.sources.{name}.submodules must map a "
                         f"submodule path to {{ref, repo}}")
             subs = None
+        pats = src.get("patches") if isinstance(src, dict) else None
+        if pats is not None:
+            from coho.build.sources import patch_file
+            if not isinstance(pats, list):
+                errs.append(f"build.sources.{name}.patches must be a list of "
+                            f"{{dir, file}}")
+            else:
+                for i, sp in enumerate(pats):
+                    if not isinstance(sp, dict) or set(sp) != {"dir", "file"}:
+                        errs.append(f"build.sources.{name}.patches[{i}] needs "
+                                    f"exactly dir and file")
+                    elif not patch_file(sp).is_file():
+                        errs.append(f"build.sources.{name}.patches[{i}]: "
+                                    f"{patch_file(sp)} not found")
         for path, spec in (subs or {}).items():
             if not isinstance(spec, dict) or not spec.get("ref"):
                 errs.append(f"build.sources.{name}.submodules.{path}.ref "
@@ -223,6 +237,10 @@ def recipe_hash(cfg: dict, target: str, code: str = "") -> str:
         own = Path(machine["_dir"]) / tc["schism_cache"]
         if own.is_file():
             parts["schism_cache_text"] = own.read_text()
+    pats = (b["sources"][t["source"]] or {}).get("patches") or []
+    if pats:
+        from coho.build.sources import patch_file
+        parts["patch_text"] = [patch_file(sp).read_text() for sp in pats]
     blob = json.dumps(parts, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
