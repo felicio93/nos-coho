@@ -1,5 +1,5 @@
 diff --git a/src/Multi_ice/icedrv_init.F90 b/src/Multi_ice/icedrv_init.F90
-index 94f47c45..6ac015be 100644
+index 94f47c45..ab56a803 100644
 --- a/src/Multi_ice/icedrv_init.F90
 +++ b/src/Multi_ice/icedrv_init.F90
 @@ -1249,7 +1249,7 @@
@@ -559,7 +559,7 @@ index 94f47c45..6ac015be 100644
 -         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
 +         if(myrank==0) then
 +           j=nf90_inq_varid(ncid2, trim(trname),mm)
-+           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc '//trim(trname)//': '//trim(nf90_strerror(j)))
 +         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
@@ -589,7 +589,7 @@ index 94f47c45..6ac015be 100644
 -         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
 +         if(myrank==0) then
 +           j=nf90_inq_varid(ncid2, trim(trname),mm)
-+           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc '//trim(trname)//': '//trim(nf90_strerror(j)))
 +         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
@@ -618,7 +618,7 @@ index 94f47c45..6ac015be 100644
 -         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
 +         if(myrank==0) then
 +           j=nf90_inq_varid(ncid2, trim(trname),mm)
-+           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc '//trim(trname)//': '//trim(nf90_strerror(j)))
 +         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
@@ -647,7 +647,7 @@ index 94f47c45..6ac015be 100644
 -            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smice_a')
 +            if(myrank==0) then
 +              j=nf90_inq_varid(ncid2, trim(trname),mm)
-+              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smice_a')
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc '//trim(trname)//': '//trim(nf90_strerror(j)))
 +            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
@@ -676,7 +676,7 @@ index 94f47c45..6ac015be 100644
 -            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smliq_a')
 +            if(myrank==0) then
 +              j=nf90_inq_varid(ncid2, trim(trname),mm)
-+              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smliq_a')
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc '//trim(trname)//': '//trim(nf90_strerror(j)))
 +            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
@@ -705,7 +705,7 @@ index 94f47c45..6ac015be 100644
 -            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rhos_a')
 +            if(myrank==0) then
 +              j=nf90_inq_varid(ncid2, trim(trname),mm)
-+              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rhos_a')
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc '//trim(trname)//': '//trim(nf90_strerror(j)))
 +            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
@@ -734,7 +734,7 @@ index 94f47c45..6ac015be 100644
 -            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rsnw_a')
 +            if(myrank==0) then
 +              j=nf90_inq_varid(ncid2, trim(trname),mm)
-+              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rsnw_a')
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc '//trim(trname)//': '//trim(nf90_strerror(j)))
 +            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
