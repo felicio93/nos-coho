@@ -29,7 +29,7 @@
     use_restart_time    = @[USE_RESTART_TIME]
     numin               = 21
     numax               = 89
-    restart_format      = 'cdf1'
+    restart_format      = 'cdf2'
     restart_iotasks     = -99
     restart_rearranger  = 'box'
     restart_root        = -99
