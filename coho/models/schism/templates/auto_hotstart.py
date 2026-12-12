@@ -743,25 +743,147 @@ def _chain_ww3_restart():
             f"will cold-start.")
 
 
-def combine_and_chain():
-    combined = Path(RUNDIR) / "outputs" / f"hotstart_it={NHOT_WRITE}.nc"
+# Lines combine_hotstart7 prints when it stops early. It stops with a
+# Fortran STOP, which exits 0, so SLURM reports the job COMPLETED and only
+# its log (myout_cmb) and the variables of the combined file tell.
+_COMBINE_STOP_MARKS = (
+    "Input hot not there", "Cannot find the hotstart file", "dimids error",
+    "Allocation error", "0 dim encountered", "dim overflow",
+    "last dim is not", ">3D array", "unknown array", "ns_global not max",
+    "pre- and post-comb conflict", "cannot get ice_free_flag",
+)
 
+
+def _combine_log_stop():
+    """The line of outputs/myout_cmb that shows combine_hotstart7 stopped
+    early, or '' (no log, or a normal end)."""
+    f = Path(RUNDIR) / "outputs" / "myout_cmb"
+    try:
+        text = f.read_text(errors="replace")
+    except OSError:
+        return ""
+    for line in text.splitlines():
+        if any(m in line for m in _COMBINE_STOP_MARKS):
+            return line.strip()
+    return ""
+
+
+def combined_missing_vars(combined: Path):
+    """Variables of the per-core hotstart of rank 0 that the combined file
+    lacks: every array on the local node/elem/side dimensions (the ones
+    combine_hotstart7 copies) plus the scalars it appends at the very end
+    (time, iths, ifile, nsteps_from_cold, ice_free_flag). [] = complete;
+    None = cannot check (no rank-0 file, or netCDF4 not importable). A
+    combined file that cannot be read (still being written) is reported
+    as missing everything."""
+    piece = Path(RUNDIR) / "outputs" / f"hotstart_000000_{NHOT_WRITE}.nc"
+    if not piece.exists():
+        return None
+    try:
+        import netCDF4
+    except ImportError:
+        log("WARNING: netCDF4 is not importable here; the combined "
+            "hotstart cannot be checked variable by variable.")
+        return None
+    try:
+        with netCDF4.Dataset(piece) as p:
+            local = list(p.dimensions)[:3]
+            want = {n for n, v in p.variables.items()
+                    if v.dimensions and v.dimensions[-1] in local}
+            want |= {n for n in ("time", "iths", "ifile",
+                                 "nsteps_from_cold", "ice_free_flag")
+                     if n in p.variables}
+    except Exception as exc:
+        log(f"WARNING: cannot read {piece.name} ({exc}); the combined "
+            f"hotstart is not checked.")
+        return None
+    try:
+        with netCDF4.Dataset(combined) as c:
+            have = set(c.variables)
+    except Exception as exc:
+        return [f"<unreadable: {exc}>"]
+    return sorted(want - have)
+
+
+def combined_hotstart_ready(combined: Path) -> bool:
+    """True if `combined` is a complete end-of-group hotstart.
+
+    While the per-core files exist, the combined file is checked against
+    them (combine_hotstart7 creates its output at the start and fills it
+    in, so a file that exists may be unfinished or cut short). Once they
+    are gone, the combined file is accepted: they are deleted only after
+    this check passed (or, before this check existed, after the combine
+    job ended)."""
     if not combined.exists():
-        comb_jobname = "C" + RUN_JOBNAME[1:]
+        return False
+    if not _partition_hotstarts_exist():
+        return True
+    missing = combined_missing_vars(combined)
+    if missing:
+        shown = ", ".join(missing[:8]) + (" ..." if len(missing) > 8 else "")
+        log(f"{combined.name} is incomplete: {len(missing)} variable(s) "
+            f"missing ({shown}).")
+        return False
+    stop = _combine_log_stop()
+    if stop:
+        log(f"{combined.name}: myout_cmb shows the combine stopped early: "
+            f"{stop}")
+        return False
+    return True
+
+
+def _wait_for_combine(comb_jobname, job_id=None):
+    while squeue_line_for(comb_jobname, job_id) is not None:
+        log(f"  combine_hotstart ({comb_jobname}): waiting for "
+            f"hotstart_it={NHOT_WRITE}.nc ... "
+            f"(checking every {_COMBINE_POLL_SECONDS//60} min)")
+        time.sleep(_COMBINE_POLL_SECONDS)
+
+
+def combine_and_chain():
+    combined     = Path(RUNDIR) / "outputs" / f"hotstart_it={NHOT_WRITE}.nc"
+    comb_jobname = "C" + RUN_JOBNAME[1:]
+
+    # A combine job submitted by an earlier monitor (stopped or killed
+    # while it ran) may still be writing the combined file: wait for it
+    # before looking at the file, and never delete its inputs meanwhile.
+    if squeue_line_for(comb_jobname) is not None:
+        log(f"{comb_jobname}: a combine job submitted earlier is still in "
+            f"the queue; waiting for it to end before using "
+            f"{combined.name}.")
+        _wait_for_combine(comb_jobname)
+        time.sleep(10)
+
+    if combined_hotstart_ready(combined):
+        log(f"{combined.name} exists and is complete; "
+            f"skipping combine_hotstart.")
+    else:
+        if not _partition_hotstarts_exist():
+            log(f"ERROR: {combined.name} is missing and the per-core "
+                f"hotstart files (hotstart_*_{NHOT_WRITE}.nc) are gone; "
+                f"it cannot be rebuilt. Rerun this group.")
+            sys.exit(1)
+        if combined.exists():
+            bad = combined.with_name(combined.name + ".incomplete")
+            combined.replace(bad)
+            log(f"Renamed the incomplete combined hotstart to {bad.name}; "
+                f"combining again.")
         log(f"Submitting combine_hotstart to build {combined.name} ...")
         comb_jobid = submit("run_comb")
-        while squeue_line_for(comb_jobname) is not None:
-            log(f"  combine_hotstart ({comb_jobname}): waiting for "
-                f"hotstart_it={NHOT_WRITE}.nc ... "
-                f"(checking every {_COMBINE_POLL_SECONDS//60} min)")
-            time.sleep(_COMBINE_POLL_SECONDS)
+        _wait_for_combine(comb_jobname, comb_jobid)
         time.sleep(10)
         require_completed(comb_jobid, "combine_hotstart", [combined])
-        if not combined.exists():
-            log(f"ERROR: combine_hotstart finished but {combined} was not created.")
+        if not combined_hotstart_ready(combined):
+            if combined.exists():
+                combined.replace(
+                    combined.with_name(combined.name + ".incomplete"))
+            stop = _combine_log_stop()
+            log(f"ERROR: combine_hotstart job {comb_jobid} ended COMPLETED "
+                f"but {combined.name} is incomplete"
+                + (f" (myout_cmb: {stop})" if stop else "")
+                + ". The per-core hotstart files are kept; fix the cause "
+                  "and run this script again.")
             sys.exit(1)
-    else:
-        log(f"{combined.name} already exists; skipping combine_hotstart.")
 
     log(f"End-of-group hotstart ready: {combined}")
     _clean_partition_hotstarts()

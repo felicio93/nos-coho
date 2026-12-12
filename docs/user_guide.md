@@ -1083,6 +1083,26 @@ it follows that job instead of submitting another. So after stopping a run
 phase, re-running it resumes the same job; only one run phase per project
 should be active at a time.
 
+**End-of-group combine.** `combine_hotstart7` creates
+`outputs/hotstart_it=<n>.nc` when it starts and fills it in over many
+minutes, and when it stops early (a missing per-core file, ...) it still
+exits 0. So the monitor does not trust the file's presence:
+- a combine job of the group that is still queued or running (submitted by
+  an earlier monitor) is waited for;
+- while the per-core files `hotstart_<rank>_<n>.nc` exist, the combined file
+  must hold every variable of rank 0's file (the arrays on node, element and
+  side, and the scalars `time`, `iths`, ... that the combiner appends last),
+  and `myout_cmb` must not show an early stop;
+- an incomplete file is renamed `.incomplete` and the combine is redone; the
+  per-core files are deleted only after the check passed. If the redone
+  combine is incomplete too, the monitor stops and keeps them.
+
+`setup_run` renders `auto_hotstart.py` once per run folder. To give the run
+folders of a running project the current monitor (settings kept, previous
+file saved as `auto_hotstart.py.prev`, folders with `run.done` left as they
+are): `python utils/refresh_monitors.py <project dir>`. A running monitor
+keeps its code; the next group uses the refreshed one.
+
 **Shared `raw/`.** Projects that link one `raw/` (variants) can download,
 check and aggregate at the same time: temporary files go to per-project,
 per-process folders (`raw/hycom/tmp/M<id>.<pid>/`, `M<id>.<group>.<var>/`).
