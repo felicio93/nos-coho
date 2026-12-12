@@ -144,6 +144,10 @@ def _build_ufs_configure(cfg: dict,
     # Mediator PIO settings
     med_pio_typename = cfg.get("med_pio_typename", "PNETCDF")
     med_pio_stride   = cfg.get("med_pio_stride",   8)
+    # BOX: CMEPS' default SUBSET rearranger crashed in Cray MPICH Alltoallv
+    # (forrtl 154) while the mediator wrote its restart (UFS SCHISM+WW3 on
+    # Gaea C6, 7680 PETs); BOX wrote the same restart in the same time
+    med_pio_rearr    = str(cfg.get("med_pio_rearranger", "BOX")).upper()
 
     # Component list
     if with_wav:
@@ -167,7 +171,8 @@ def _build_ufs_configure(cfg: dict,
   history_ymd = -999
   coupling_mode = {cfg['cpl_mode']}
   pio_typename = {med_pio_typename}
-  pio_stride = {med_pio_stride}"""
+  pio_stride = {med_pio_stride}
+  pio_rearranger = {med_pio_rearr}"""
 
     # WAV block
     wav_block = ""
@@ -419,6 +424,10 @@ def gen_ufs_configure_group(cfg: dict,
     # Mediator PIO settings
     med_pio_typename = cfg.get("med_pio_typename", "PNETCDF")
     med_pio_stride   = cfg.get("med_pio_stride",   8)
+    # BOX: CMEPS' default SUBSET rearranger crashed in Cray MPICH Alltoallv
+    # (forrtl 154) while the mediator wrote its restart (UFS SCHISM+WW3 on
+    # Gaea C6, 7680 PETs); BOX wrote the same restart in the same time
+    med_pio_rearr    = str(cfg.get("med_pio_rearranger", "BOX")).upper()
 
     if coupling_dt == schism_dt and schism_dt < 600:
         print(f"  WARNING: coupling_dt={coupling_dt}s "
@@ -490,6 +499,10 @@ def run_gen_ufs_configure(cfg: dict):
     # Mediator PIO settings for display
     med_pio_typename = cfg.get("med_pio_typename", "PNETCDF")
     med_pio_stride   = cfg.get("med_pio_stride",   8)
+    # BOX: CMEPS' default SUBSET rearranger crashed in Cray MPICH Alltoallv
+    # (forrtl 154) while the mediator wrote its restart (UFS SCHISM+WW3 on
+    # Gaea C6, 7680 PETs); BOX wrote the same restart in the same time
+    med_pio_rearr    = str(cfg.get("med_pio_rearranger", "BOX")).upper()
 
     print(f"\n{'='*60}")
     print(f"  gen_ufs_configure: {groups[0]} -> "

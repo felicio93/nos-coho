@@ -151,6 +151,9 @@ wav_omp_num_threads: 1
 # -----------------------------------------------------------------------------
 med_pio_typename: "PNETCDF"
 med_pio_stride: 8
+# Mediator PIO rearranger (BOX | SUBSET). BOX by default: SUBSET (CMEPS'
+# default) crashed in Cray MPICH while the mediator wrote its restart (Gaea).
+med_pio_rearranger: "BOX"
 
 # -----------------------------------------------------------------------------
 # WW3 ESMF mesh file (symlinked from fix/ into each run directory).
