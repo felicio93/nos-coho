@@ -116,9 +116,37 @@ def patch_file(spec: dict) -> Path:
     return p if p.is_absolute() else PATCH_DIR / p
 
 
+def _applied_dir(dest: Path) -> Path:
+    """Where the checkout keeps a copy of each patch applied to it (inside
+    .git, so it is never part of the tree)."""
+    return dest / ".git" / "coho-applied-patches"
+
+
+def _applied_copy(dest: Path, spec: dict) -> Path:
+    key = str(spec["dir"]).strip("./").replace("/", "__") or "root"
+    return _applied_dir(dest) / f"{key}--{Path(str(spec['file'])).name}"
+
+
 def _revert_patches(dest: Path, patches: list):
-    """Take out the patches still applied from an earlier sync."""
-    for spec in patches:
+    """Take out the patches applied by an earlier sync: with the copy kept
+    at apply time (the patch file in coho may have changed since), else
+    with the current file. Copies of patches no longer listed are reverted
+    too."""
+    keep = _applied_dir(dest)
+    copies = sorted(keep.glob("*--*")) if keep.is_dir() else []
+    specs = {_applied_copy(dest, sp): sp for sp in patches}
+    for c in copies:
+        key, _, _ = c.name.partition("--")
+        d = dest / ("." if key == "root" else key.replace("__", "/"))
+        if d.exists() and _git(["apply", "-R", "--check", str(c)], cwd=d,
+                               check=False).returncode == 0:
+            _git(["apply", "-R", str(c)], cwd=d)
+            print(f"  reverted patch {c.name.partition('--')[2]} (as applied) "
+                  f"in {d.relative_to(dest)}")
+        c.unlink()
+    for cpy, spec in specs.items():
+        if cpy in copies:
+            continue
         d, f = dest / spec["dir"], patch_file(spec)
         if not d.exists() or not f.is_file():
             continue
@@ -142,6 +170,8 @@ def _apply_patches(dest: Path, patches: list) -> list:
                   f"(upstream changed?):\n  {(r.stderr or '').strip()}")
             sys.exit(1)
         _git(["apply", str(f)], cwd=d)
+        _applied_dir(dest).mkdir(parents=True, exist_ok=True)
+        _applied_copy(dest, spec).write_bytes(f.read_bytes())
         print(f"  applied patch {f.name} in {spec['dir']}")
         done.append({"file": f.name, "dir": spec["dir"],
                      "sha256": hashlib.sha256(f.read_bytes()).hexdigest()})

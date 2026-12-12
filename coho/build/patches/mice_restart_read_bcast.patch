@@ -1,5 +1,5 @@
 diff --git a/src/Multi_ice/icedrv_init.F90 b/src/Multi_ice/icedrv_init.F90
-index 94f47c45..7b3191d2 100644
+index 94f47c45..6ac015be 100644
 --- a/src/Multi_ice/icedrv_init.F90
 +++ b/src/Multi_ice/icedrv_init.F90
 @@ -1249,7 +1249,7 @@
@@ -29,19 +29,30 @@ index 94f47c45..7b3191d2 100644
          character(500)            :: longname
          character(500)            :: filename
          character(500)            :: trname, units
-@@ -1305,7 +1305,7 @@
+@@ -1305,62 +1305,86 @@
               tr_bgc_hum_out=tr_bgc_hum)
          call icepack_warnings_flush(nu_diag)
           
 -         allocate(swild2(ncat,npa),swild(npa,ncat)) 
-+         allocate(swild2(ncat,npa),swild(npa,ncat),gbuf(ncat,np_global)) 
++         allocate(swild2(ncat,npa),swild(npa,ncat),gbuf(ncat,np_global))
  
-         j=nf90_open(in_dir(1:len_in_dir)//'hotstart.nc',NF90_NOWRITE,ncid2)
-         if(j/=NF90_NOERR) call parallel_abort('mice_init: hotstart.nc not found')
-@@ -1314,13 +1314,16 @@
+-        j=nf90_open(in_dir(1:len_in_dir)//'hotstart.nc',NF90_NOWRITE,ncid2)
+-        if(j/=NF90_NOERR) call parallel_abort('mice_init: hotstart.nc not found')
++        ! nos-coho patch: only rank 0 opens hotstart.nc, looks up and reads the
++        ! ice variables (the other ranks receive them by mpi_bcast)
++        if(myrank==0) then
++          j=nf90_open(in_dir(1:len_in_dir)//'hotstart.nc',NF90_NOWRITE,ncid2)
++          if(j/=NF90_NOERR) call parallel_abort('mice_init: hotstart.nc not found')
++        endif
+ 
+ 
            !hotstart var
-         j=nf90_inq_varid(ncid2, "aicen",mm)
-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc aicen1')
+-        j=nf90_inq_varid(ncid2, "aicen",mm)
+-        if(j/=NF90_NOERR) call parallel_abort('mice_init: nc aicen1')
++        if(myrank==0) then
++          j=nf90_inq_varid(ncid2, "aicen",mm)
++          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc aicen1')
++        endif
 +        ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +        ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +        ! of every rank reading its nodes one by one from hotstart.nc
@@ -61,10 +72,14 @@ index 94f47c45..7b3191d2 100644
          enddo
          swild = transpose(swild2)
          aicen(1:npa,1:ncat) = swild
-@@ -1328,39 +1331,48 @@
  
-         j=nf90_inq_varid(ncid2, "vicen",mm)
-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vicen1')
+ 
+-        j=nf90_inq_varid(ncid2, "vicen",mm)
+-        if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vicen1')
++        if(myrank==0) then
++          j=nf90_inq_varid(ncid2, "vicen",mm)
++          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vicen1')
++        endif
 +        ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +        ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +        ! of every rank reading its nodes one by one from hotstart.nc
@@ -85,8 +100,12 @@ index 94f47c45..7b3191d2 100644
          swild = transpose(swild2)
          vicen(1:npa,1:ncat) = swild
  
-          j=nf90_inq_varid(ncid2, "vsnon",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vsnon1')
+-         j=nf90_inq_varid(ncid2, "vsnon",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vsnon1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "vsnon",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vsnon1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -107,8 +126,12 @@ index 94f47c45..7b3191d2 100644
           swild = transpose(swild2)
           vsnon(1:npa,1:ncat) = swild
  
-          j=nf90_inq_varid(ncid2, "Tsfc",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc Tsfc1')
+-         j=nf90_inq_varid(ncid2, "Tsfc",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc Tsfc1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "Tsfc",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc Tsfc1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -128,10 +151,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_Tsfc,1:ncat) = swild
-@@ -1374,13 +1386,16 @@
+@@ -1372,15 +1396,20 @@
  
-          j=nf90_inq_varid(ncid2, "iage",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc iage1')
+         if (tr_iage) then
+ 
+-         j=nf90_inq_varid(ncid2, "iage",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc iage1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "iage",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc iage1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -151,10 +180,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_iage,1:ncat) = swild
-@@ -1393,13 +1408,16 @@
+@@ -1391,15 +1420,20 @@
+     
+       if (tr_FY) then
  
-          j=nf90_inq_varid(ncid2, "FY",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc FY1')
+-         j=nf90_inq_varid(ncid2, "FY",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc FY1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "FY",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc FY1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -174,10 +209,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_FY,1:ncat) = swild
-@@ -1412,13 +1430,16 @@
+@@ -1410,30 +1444,40 @@
  
-          j=nf90_inq_varid(ncid2, "alvl",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc alvl1')
+       if (tr_lvl) then
+ 
+-         j=nf90_inq_varid(ncid2, "alvl",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc alvl1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "alvl",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc alvl1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -197,10 +238,15 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_alvl,1:ncat) = swild
-@@ -1427,13 +1448,16 @@
  
-          j=nf90_inq_varid(ncid2, "vlvl",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vlvl1')
+           !call def_variable_2d(ip_id, 'alvl',  (/nod2D, ncat/), 'ridged sea ice area',   'none', trcrn(:,nt_alvl,:));
+ 
+-         j=nf90_inq_varid(ncid2, "vlvl",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vlvl1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "vlvl",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc vlvl1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -220,10 +266,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_vlvl,1:ncat) = swild
-@@ -1445,13 +1469,16 @@
+@@ -1443,15 +1487,20 @@
  
-          j=nf90_inq_varid(ncid2, "apnd",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo apnd1')
+       if (tr_pond_topo) then
+ 
+-         j=nf90_inq_varid(ncid2, "apnd",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo apnd1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "apnd",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo apnd1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -243,10 +295,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_apnd,1:ncat) = swild
-@@ -1461,13 +1488,16 @@
+@@ -1459,30 +1508,40 @@
  
-          j=nf90_inq_varid(ncid2, "hpnd",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo hpnd1')
+           !call def_variable_2d(ip_id, 'apnd',  (/nod2D, ncat/), 'melt pond area fraction',  'none', trcrn(:,nt_apnd,:));
+ 
+-         j=nf90_inq_varid(ncid2, "hpnd",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo hpnd1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "hpnd",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo hpnd1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -266,10 +324,15 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_hpnd,1:ncat) = swild
-@@ -1476,13 +1506,16 @@
  
-          j=nf90_inq_varid(ncid2, "ipnd",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo ipnd1')
+           !call def_variable_2d(ip_id, 'hpnd',  (/nod2D, ncat/), 'melt pond depth',          'm',    trcrn(:,nt_hpnd,:));
+ 
+-         j=nf90_inq_varid(ncid2, "ipnd",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo ipnd1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "ipnd",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc topo ipnd1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -289,10 +352,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_ipnd,1:ncat) = swild
-@@ -1495,13 +1528,16 @@
+@@ -1493,45 +1552,60 @@
+     
+       if (tr_pond_lvl) then
  
-          j=nf90_inq_varid(ncid2, "apnd",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl apnd1')
+-         j=nf90_inq_varid(ncid2, "apnd",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl apnd1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "apnd",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl apnd1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -312,10 +381,15 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_apnd,1:ncat) = swild
-@@ -1510,13 +1546,16 @@
  
-          j=nf90_inq_varid(ncid2, "hpnd",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl hpnd1')
+          ! call def_variable_2d(ip_id, 'apnd',    (/nod2D, ncat/), 'melt pond area fraction', 'none', trcrn(:,nt_apnd,:));
+ 
+-         j=nf90_inq_varid(ncid2, "hpnd",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl hpnd1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "hpnd",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl hpnd1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -335,10 +409,15 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_hpnd,1:ncat) = swild
-@@ -1525,13 +1564,16 @@
  
-          j=nf90_inq_varid(ncid2, "ipnd",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl ipnd1')
+           !call def_variable_2d(ip_id, 'hpnd',    (/nod2D, ncat/), 'melt pond depth',         'm',    trcrn(:,nt_hpnd,:));
+ 
+-         j=nf90_inq_varid(ncid2, "ipnd",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl ipnd1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "ipnd",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl ipnd1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -358,10 +437,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_ipnd,1:ncat) = swild
-@@ -1541,13 +1583,16 @@
+@@ -1539,30 +1613,40 @@
  
-          j=nf90_inq_varid(ncid2, "ffracn",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl ffracn1')
+           !call def_variable_2d(ip_id, 'ipnd',    (/nod2D, ncat/), 'melt pond refrozen lid thickness', 'm',    trcrn(:,nt_ipnd,:));
+ 
+-         j=nf90_inq_varid(ncid2, "ffracn",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl ffracn1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "ffracn",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl ffracn1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -381,10 +466,15 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           ffracn(1:npa,1:ncat) = swild
-@@ -1556,13 +1601,16 @@
  
-          j=nf90_inq_varid(ncid2, "dhsn",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl dhsn1')
+           !call def_variable_2d(ip_id, 'ffracn',  (/nod2D, ncat/), 'fraction of fsurfn over pond used to melt ipond',   'none', ffracn);
+ 
+-         j=nf90_inq_varid(ncid2, "dhsn",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl dhsn1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "dhsn",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc lvl dhsn1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -404,10 +494,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           dhsn(1:npa,1:ncat) = swild
-@@ -1575,13 +1623,16 @@
+@@ -1573,30 +1657,40 @@
  
-          j=nf90_inq_varid(ncid2, "fbri",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc fbri1')
+       if (tr_brine) then
+ 
+-         j=nf90_inq_varid(ncid2, "fbri",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc fbri1')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "fbri",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc fbri1')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -427,10 +523,15 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_fbri,1:ncat) = swild
-@@ -1590,13 +1641,16 @@
  
-          j=nf90_inq_varid(ncid2, "first_ice",mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc first_icea')
+           !call def_variable_2d(ip_id, 'fbri',       (/nod2D, ncat/), 'volume fraction of ice with dynamic salt', 'none',    trcrn(:,nt_fbri,:));
+ 
+-         j=nf90_inq_varid(ncid2, "first_ice",mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc first_icea')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, "first_ice",mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc first_icea')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -450,10 +551,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           first_ice_real(1:npa,1:ncat) = swild
-@@ -1615,14 +1669,16 @@
+@@ -1613,16 +1707,20 @@
+         write(longname,'(A21,i1)') 'sea ice salinity lyr:', k
+         units='psu'
  
-          j=nf90_inq_varid(ncid2, trim(trname),mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
+-         j=nf90_inq_varid(ncid2, trim(trname),mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, trim(trname),mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -474,10 +581,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_sice+k-1,1:ncat) = swild
-@@ -1638,13 +1694,16 @@
+@@ -1636,15 +1734,20 @@
+         write(longname,'(A21,i1)') 'sea ice enthalpy lyr:', k
+         units='J/m3'
  
-          j=nf90_inq_varid(ncid2, trim(trname),mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
+-         j=nf90_inq_varid(ncid2, trim(trname),mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, trim(trname),mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -497,10 +610,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_qice+k-1,1:ncat) = swild
-@@ -1661,13 +1720,16 @@
+@@ -1659,15 +1762,20 @@
+         write(longname,'(A18,i1)') 'snow enthalpy lyr:', k
+         units='J/m3'
  
-          j=nf90_inq_varid(ncid2, trim(trname),mm)
-          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
+-         j=nf90_inq_varid(ncid2, trim(trname),mm)
+-         if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++         if(myrank==0) then
++           j=nf90_inq_varid(ncid2, trim(trname),mm)
++           if(j/=NF90_NOERR) call parallel_abort('mice_init: nc sicen_a')
++         endif
 +         ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +         ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +         ! of every rank reading its nodes one by one from hotstart.nc
@@ -520,10 +639,16 @@ index 94f47c45..7b3191d2 100644
           enddo
           swild = transpose(swild2)
           trcrn(1:npa,nt_qsno+k-1,1:ncat) = swild
-@@ -1682,13 +1744,16 @@
+@@ -1680,15 +1788,20 @@
+             write(trname,'(A6,i1)') 'smice_', k
+             write(longname,'(A18,i1)') 'mass of ice in snow:', k
              units='kg/m^3'
-             j=nf90_inq_varid(ncid2, trim(trname),mm)
-             if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smice_a')
+-            j=nf90_inq_varid(ncid2, trim(trname),mm)
+-            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smice_a')
++            if(myrank==0) then
++              j=nf90_inq_varid(ncid2, trim(trname),mm)
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smice_a')
++            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +            ! of every rank reading its nodes one by one from hotstart.nc
@@ -543,10 +668,16 @@ index 94f47c45..7b3191d2 100644
              enddo
              swild = transpose(swild2)
              trcrn(1:npa,nt_smice+k-1,1:ncat) = swild            
-@@ -1699,13 +1764,16 @@
+@@ -1697,15 +1810,20 @@
+             write(trname,'(A6,i1)') 'smliq_', k
+             write(longname,'(A18,i1)') 'mass of liquid in snow:', k
              units='kg/m^3'
-             j=nf90_inq_varid(ncid2, trim(trname),mm)
-             if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smliq_a')
+-            j=nf90_inq_varid(ncid2, trim(trname),mm)
+-            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smliq_a')
++            if(myrank==0) then
++              j=nf90_inq_varid(ncid2, trim(trname),mm)
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc smliq_a')
++            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +            ! of every rank reading its nodes one by one from hotstart.nc
@@ -566,10 +697,16 @@ index 94f47c45..7b3191d2 100644
              enddo
              swild = transpose(swild2)
              trcrn(1:npa,nt_smliq+k-1,1:ncat) = swild            
-@@ -1716,13 +1784,16 @@
+@@ -1714,15 +1832,20 @@
+             write(trname,'(A5,i1)') 'rhos_', k
+             write(longname,'(A18,i1)') 'snow grain radius:', k
              units='10^-6 m'
-             j=nf90_inq_varid(ncid2, trim(trname),mm)
-             if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rhos_a')
+-            j=nf90_inq_varid(ncid2, trim(trname),mm)
+-            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rhos_a')
++            if(myrank==0) then
++              j=nf90_inq_varid(ncid2, trim(trname),mm)
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rhos_a')
++            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +            ! of every rank reading its nodes one by one from hotstart.nc
@@ -589,10 +726,16 @@ index 94f47c45..7b3191d2 100644
              enddo
              swild = transpose(swild2)
              trcrn(1:npa,nt_rhos+k-1,1:ncat) = swild            
-@@ -1733,13 +1804,16 @@
+@@ -1731,15 +1854,20 @@
+             write(trname,'(A5,i1)') 'rsnw_', k
+             write(longname,'(A23,i1)') 'effective snow density:', k
              units='kg/m^3'
-             j=nf90_inq_varid(ncid2, trim(trname),mm)
-             if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rsnw_a')
+-            j=nf90_inq_varid(ncid2, trim(trname),mm)
+-            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rsnw_a')
++            if(myrank==0) then
++              j=nf90_inq_varid(ncid2, trim(trname),mm)
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc rsnw_a')
++            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +            ! of every rank reading its nodes one by one from hotstart.nc
@@ -612,10 +755,16 @@ index 94f47c45..7b3191d2 100644
              enddo
              swild = transpose(swild2)
              trcrn(1:npa,nt_rsnw+k-1,1:ncat) = swild            
-@@ -1753,13 +1827,16 @@
+@@ -1751,23 +1879,28 @@
+          do k=1,nfsd
+             write(trname,'(A4,i1)') 'fsd_', k
              write(longname,'(A23,i1)') 'floe size distribution:', k
-             j=nf90_inq_varid(ncid2, trim(trname),mm)
-             if(j/=NF90_NOERR) call parallel_abort('mice_init: nc fsd1')
+-            j=nf90_inq_varid(ncid2, trim(trname),mm)
+-            if(j/=NF90_NOERR) call parallel_abort('mice_init: nc fsd1')
++            if(myrank==0) then
++              j=nf90_inq_varid(ncid2, trim(trname),mm)
++              if(j/=NF90_NOERR) call parallel_abort('mice_init: nc fsd1')
++            endif
 +            ! nos-coho patch (mice_restart_read_bcast): rank 0 reads the whole
 +            ! variable and broadcasts it (as SCHISM's own hotstart read), instead
 +            ! of every rank reading its nodes one by one from hotstart.nc
@@ -635,9 +784,10 @@ index 94f47c45..7b3191d2 100644
              enddo
              swild = transpose(swild2)
              trcrn(1:npa,nt_fsd+k-1,1:ncat) = swild
-@@ -1767,7 +1844,7 @@
+          enddo
        endif
-         j=nf90_close(ncid2)
+-        j=nf90_close(ncid2)
++        if(myrank==0) j=nf90_close(ncid2)
          if(j/=NF90_NOERR) call parallel_abort('mice_init: nc close')
 -      deallocate(swild,swild2)
 +      deallocate(swild,swild2,gbuf)
