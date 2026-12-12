@@ -27,8 +27,10 @@ Behaviour (ihot=1, single end-of-month hotstart):
 """
 
 import glob
+import atexit
 import os
 import re
+import socket
 import sys
 import time
 import subprocess
@@ -123,10 +125,11 @@ def sh(cmd):
     return r.returncode, (r.stdout.strip() + "\n" + r.stderr.strip()).strip()
 
 
-def squeue_line_for(jobname):
-    """Return the squeue line for `jobname`, None if the job is not in the
-    queue, or _QUEUE_UNKNOWN if squeue could not be queried (non-zero exit
-    after several retries). Callers must not treat _QUEUE_UNKNOWN as
+def squeue_line_for(jobname, job_id=None):
+    """Return the squeue line for `jobname` (for job `job_id` only, when
+    given: the line whose first field is that id), None if the job is not in
+    the queue, or _QUEUE_UNKNOWN if squeue could not be queried (non-zero
+    exit after several retries). Callers must not treat _QUEUE_UNKNOWN as
     "finished": it is truthy and not None, so `while squeue_line_for(...)
     is not None` loops keep waiting.
     """
@@ -135,7 +138,11 @@ def squeue_line_for(jobname):
         rc, out = sh(QUEUE_CMD)
         if rc == 0:
             for line in out.splitlines():
-                if pat.search(line):
+                f = line.split()
+                if job_id is not None:
+                    if f and f[0] == str(job_id):
+                        return line.strip()
+                elif pat.search(line):
                     return line.strip()
             return None
         log(f"WARNING: '{QUEUE_CMD}' failed (rc={rc}); "
@@ -207,6 +214,51 @@ def _move_stale_newio(outdir: Path):
         f.rename(dest / f.name)
     log(f"Moved {len(stale)} output file(s) of an earlier attempt "
         f"(output stacks, staout, {combined}) to {dest}")
+
+
+_LOCK = None
+
+
+def _acquire_lock():
+    """One monitor per run directory: auto_hotstart.lock holds
+    "<host> <pid>". A live monitor on this host, or one on another login
+    node, stops this one; a lock left by a monitor that has died is taken
+    over."""
+    global _LOCK
+    lock = Path(RUNDIR) / "auto_hotstart.lock"
+    me = f"{socket.gethostname()} {os.getpid()}"
+    if lock.exists():
+        try:
+            host, pid = lock.read_text().split()[:2]
+            pid = int(pid)
+        except (OSError, ValueError):
+            host, pid = "", 0
+        alive = False
+        if host == socket.gethostname() and pid:
+            try:
+                os.kill(pid, 0)
+                alive = True
+            except ProcessLookupError:
+                alive = False
+            except PermissionError:
+                alive = True
+        if alive or (host and host != socket.gethostname()):
+            log(f"ERROR: another monitor follows this group ({lock}: "
+                f"{host} pid {pid}); not starting a second one. If none runs "
+                f"there (ps -p {pid} on {host}), remove the lock file and "
+                f"re-run.")
+            sys.exit(1)
+        log(f"Taking over the lock of a monitor that ended ({host} pid {pid}).")
+    lock.write_text(me + "\n")
+    _LOCK = lock
+
+    def _release():
+        try:
+            if lock.read_text().strip() == me:
+                lock.unlink()
+        except OSError:
+            pass
+    atexit.register(_release)
 
 
 def submit(script):
@@ -769,7 +821,7 @@ def combine_and_chain():
             sys.exit(r.returncode)
 
 
-def release_finished_job():
+def release_finished_job(job_id=None):
     """After a successful run, make sure the job leaves the queue.
 
     Under scribed I/O the scribe ranks can hang after the run completes
@@ -779,16 +831,19 @@ def release_finished_job():
     """
     waited = 0
     while waited < _RELEASE_WAIT:
-        status = squeue_line_for(RUN_JOBNAME)
+        status = squeue_line_for(RUN_JOBNAME, job_id)
         if status is None:
             return
         time.sleep(60)
         waited += 60
-    status = squeue_line_for(RUN_JOBNAME)
+    status = squeue_line_for(RUN_JOBNAME, job_id)
     if status is not None and status != _QUEUE_UNKNOWN:
         log(f"{RUN_JOBNAME}: run completed but the job is still in the queue "
             f"after {_RELEASE_WAIT // 60} min (scribes); cancelling it.")
-        sh(f"scancel -n {RUN_JOBNAME} -u {_queue_user()}")
+        if job_id:
+            sh(f"scancel {job_id}")
+        else:
+            sh(f"scancel -n {RUN_JOBNAME} -u {_queue_user()}")
 
 
 # =============================================================================
@@ -815,6 +870,8 @@ def main():
         log("run.done already present; nothing to do.")
         return
 
+    _acquire_lock()
+
     if (_param_ihot() != 0
             and not (Path(RUNDIR) / "hotstart.nc").exists()):
         log("ERROR: hotstart.nc not found in run directory.")
@@ -830,8 +887,20 @@ def main():
         log(f"=== auto_hotstart for {MONTH} done ===")
         return
 
-    _clean_outputs()
-    job_id         = submit("run_test")
+    queued = squeue_line_for(RUN_JOBNAME)
+    if queued == _QUEUE_UNKNOWN:
+        log("ERROR: squeue failed; not submitting (a job of this group may "
+            "already be queued). Re-run when squeue works.")
+        sys.exit(1)
+    if queued is not None:
+        # a job of this group from an earlier monitor (stopped or killed):
+        # follow it instead of submitting a duplicate
+        job_id = queued.split()[0]
+        log(f"{RUN_JOBNAME}: job {job_id} is already in the queue; "
+            f"following it (no new submission).")
+    else:
+        _clean_outputs()
+        job_id = submit("run_test")
     previous_step  = -1
     poll_iter      = 0
     resubmit_count = 0
@@ -844,7 +913,7 @@ def main():
             f"  {datetime.now():%Y-%m-%d %H:%M:%S}  "
             f"(poll #{poll_iter})\n"
             f"{'%'*72}")
-        status = squeue_line_for(RUN_JOBNAME)
+        status = squeue_line_for(RUN_JOBNAME, job_id)
         if status == _QUEUE_UNKNOWN:
             log(f"{RUN_JOBNAME}: queue state unknown (squeue failed); "
                 f"NOT resubmitting. Will check again next poll.")
@@ -923,7 +992,7 @@ def main():
                     log(f"Resubmitting (attempt {resubmit_count}/{_MAX_RESUBMITS}).")
                     previous_step = -1
                     _clean_outputs()
-                    submit("run_test")
+                    job_id = submit("run_test")
                     continue
                 previous_step   = -1
                 resubmit_count += 1
@@ -933,12 +1002,12 @@ def main():
                 log(f"{RUN_JOBNAME}: not in queue and run incomplete after grace period "
                     f"- resubmitting (attempt {resubmit_count}/{_MAX_RESUBMITS}).")
                 _clean_outputs()
-                submit("run_test")
+                job_id = submit("run_test")
             if run_completed():
                 break
 
     log(f"{RUN_JOBNAME}: run completed successfully.")
-    release_finished_job()
+    release_finished_job(job_id)
     dispatch_diag_plots(run_finished=True)
     combine_output_stacks()
     combine_and_chain()

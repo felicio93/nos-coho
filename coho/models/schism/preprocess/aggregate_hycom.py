@@ -341,9 +341,9 @@ def aggregate_group(cfg: dict, group_id: str, variables=None) -> list:
     """The stacks of one group (all variables, or the ones given); returns
     the failed variables.
 
-    Temporary files go to raw/hycom/tmp/<group_id>_<var>/, so groups and
-    variables can run at the same time (the read-ahead days of one group
-    are the first days of the next)."""
+    Temporary files go to raw/hycom/tmp/M<pid>.<group_id>.<var>/, so groups,
+    variables and projects sharing raw/ can run at the same time (the
+    read-ahead days of one group are the first days of the next)."""
     raw = model_dir(cfg) / "raw" / "hycom"
     idir = group_dir(cfg, group_id)
     idir.mkdir(parents=True, exist_ok=True)
@@ -354,7 +354,7 @@ def aggregate_group(cfg: dict, group_id: str, variables=None) -> list:
     failed = []
     for var in variables or list(VARIABLES):
         name, func = VARIABLES[var]
-        tmp_dir = raw / "tmp" / f"{group_id}_{var}"
+        tmp_dir = raw / "tmp" / f"M{cfg['project_id']}.{group_id}.{var}"
         tmp_dir.mkdir(parents=True, exist_ok=True)
         if not _aggregate_var(var, raw / var, idir / name, func, cfg,
                               group_id, tmp_dir):

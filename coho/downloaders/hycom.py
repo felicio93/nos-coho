@@ -25,6 +25,8 @@ Includes per-month data quality checks:
 """
 
 import argparse
+import atexit
+import os
 import shutil
 import subprocess
 import sys
@@ -715,7 +717,10 @@ def run_download(cfg: dict):
     ssh_dir = raw_dir / "ssh"
     ts_dir  = raw_dir / "ts"
     uv_dir  = raw_dir / "uv"
-    tmp_dir = raw_dir / "tmp"
+    # raw/ may be shared by several projects (variants link the base's):
+    # each project and process gets its own scratch folder, so checks or
+    # downloads running at the same time cannot delete each other's files.
+    tmp_dir = private_tmp(raw_dir / "tmp", pid)
     for d in [ssh_dir, ts_dir, uv_dir, tmp_dir]:
         d.mkdir(parents=True, exist_ok=True)
 
@@ -827,6 +832,7 @@ def run_download(cfg: dict):
     print(f"  Full command trace: {_DEBUG.path}")
     print(f"{'='*60}\n")
     _DEBUG.close()
+    shutil.rmtree(tmp_dir, ignore_errors=True)
     return not failed_days
 
 
@@ -845,6 +851,15 @@ ICE_EPOCHS = [
      "base": f"{TDS}/ESPC-D-V02/ice"},              # ESPC-D-V02, hourly
 ]
 ICE_VARIABLES = "sic,sih,siu,siv"
+
+
+def private_tmp(base: Path, pid) -> Path:
+    """<base>/M<pid>.<process id>: a scratch folder of this project and
+    process (base is often in a raw/ shared with other projects), removed
+    when the process ends."""
+    d = Path(base) / f"M{pid}.{os.getpid()}"
+    atexit.register(shutil.rmtree, str(d), True)
+    return d
 
 
 def ice_file(cfg: dict) -> Path:
@@ -883,8 +898,8 @@ def run_download_ice(cfg: dict):
         return True
     url = ice_source_url(date_flat)
     out.parent.mkdir(parents=True, exist_ok=True)
-    tmp_dir = out.parent / "tmp"
-    tmp_dir.mkdir(exist_ok=True)
+    tmp_dir = private_tmp(out.parent / "tmp", cfg["project_id"])
+    tmp_dir.mkdir(parents=True, exist_ok=True)
     _DEBUG = DebugLog(out.parents[3] / "logs", "download_hycom_ice")
 
     raw = tmp_dir / f"ice_raw_{date_flat}.nc"

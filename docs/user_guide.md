@@ -1074,6 +1074,19 @@ by hand.
 Most steps are resume-safe through `*.done` files and output-presence checks.
 Re-run the same command; check logs for `ERROR:`.
 
+**Run monitor.** Each group's monitor (`auto_hotstart.py` in the run
+directory) holds `auto_hotstart.lock` (host and process id) while it runs: a
+second monitor for the same group stops at once, and the lock of a monitor
+that died is taken over. A monitor follows its job by job id, and when a job
+of its group is already queued (left by an earlier monitor that was stopped)
+it follows that job instead of submitting another. So after stopping a run
+phase, re-running it resumes the same job; only one run phase per project
+should be active at a time.
+
+**Shared `raw/`.** Projects that link one `raw/` (variants) can download,
+check and aggregate at the same time: temporary files go to per-project,
+per-process folders (`raw/hycom/tmp/M<id>.<pid>/`, `M<id>.<group>.<var>/`).
+
 | Location | Sentinels |
 |----------|-----------|
 | `I{ID}_{g}/` | `gen_hotstart.done`, `gen_3Dth.done`, `gen_nudge.done`, `bctides.done`, `sflux/gen_sflux.done`, `gen_wwminput.done`, `gen_ww3_shel.done`, `gen_ww3_ounp.done`, `{datm_subdir}/gen_datm.done`, `{datm_subdir}/gen_esmf_mesh.done`, `gen_datm_in.done`, `gen_datm_streams.done`, `gen_model_configure.done`, `gen_ufs_configure.done`, `copy_*.done`, `gen_ice_hotstart.done` (MICE), `gen_ice_in.done` (CICE) |

@@ -27,6 +27,7 @@ standard CDS. Requires ~/.cdsapirc pointing to the EWDS endpoint:
     key: <your-api-key>
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -109,7 +110,8 @@ def download_year(client, year: int, out_path: Path, cfg: dict):
         "area":               area,
     }
 
-    tmp_path = out_path.parent / f"{out_path.stem}.tmp.nc"
+    tmp_path = out_path.parent / (f"{out_path.stem}.M{cfg['project_id']}."
+                                  f"{os.getpid()}.tmp.nc")
     tmp_path.unlink(missing_ok=True)
 
     client.retrieve(EWDS_DATASET, request, str(tmp_path))
