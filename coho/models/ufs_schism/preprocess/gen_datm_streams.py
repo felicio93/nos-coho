@@ -24,6 +24,7 @@ Sentinel: I{ID}_{group_id}/gen_datm_streams.done
 """
 
 import argparse
+from datetime import timedelta
 import re
 import sys
 from pathlib import Path
@@ -90,7 +91,11 @@ def gen_datm_streams_group(cfg: dict,
 
     gstart, gend = group_date_range(cfg, group_id)
     year_first   = gstart.year
-    year_last    = gend.year
+    # the forcing file (gen_datm) carries one read-ahead day past the group
+    # end: a group ending on 31 December needs next year's 1 January in the
+    # stream's valid range, or DATM aborts near the end ("rDateIn gt
+    # rDategvd limit") while interpolating to the last hour of the year
+    year_last    = (gend + timedelta(days=1)).year
 
     subdir       = str(cfg.get("datm_subdir", "forcing"))
     mesh_file    = "datm_esmf_mesh.nc"
