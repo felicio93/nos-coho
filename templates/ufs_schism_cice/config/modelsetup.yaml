@@ -218,6 +218,23 @@ nudge_gr3:
 estuary_depth_threshold: -10.0
 
 # =============================================================================
+# Ice mask (gen_ice_mask, ice models)
+# =============================================================================
+# fix/ice_mask.gr3: nodes where sea ice may exist (1) or not (0). A node may
+# carry ice only if it stays under water at low tide:
+#     depth > sum of the TPXO amplitudes of the constituents + margin_m
+# so land above MSL and intertidal flats get no ice (about 5 m and more in
+# Cook Inlet, about 1 m in Norton Sound), the shallow shelves keep it. MICE
+# reads the file (mice_ice_mask patch), CICE gets it through the kmt of
+# gen_cice_grid. Without it, the mushy ice thermodynamics fails on the fresh
+# ice made from dry nodes (M15 Nov 2024 on Gaea). Made once; move the file
+# aside to remake it. fix/ice_mask.png shows the mask.
+ice_mask:
+  margin_m: 0.5        # added to the tidal amplitude sum (m)
+  min_depth_m: 0.0     # nodes shallower than this never carry ice (m)
+  constituents: null   # default: tidal_constituents of the model yaml
+
+# =============================================================================
 # CICE grid (gen_cice_grid, model_type ufs_schism_cice)
 # =============================================================================
 # Regular lon/lat grid over the bounding box of hgrid.ll, like the UFS-Coastal
@@ -230,3 +247,5 @@ cice_grid:
   min_coverage: 0.5    # fraction of a cell inside the SCHISM mesh to be ocean
   samples: 4           # points per cell edge used for that fraction
   min_depth: 2.0       # minimum depth (m) of ocean cells in the bathymetry
+  use_ice_mask: true   # ocean cells must also be mostly ice-allowed in fix/ice_mask.gr3
+  min_ice_fraction: 0.5  # "mostly": mean of the node mask over the cell's sample points

@@ -30,6 +30,11 @@ Settings: the `cice_grid:` block of modelsetup.yaml (all optional):
   margin_cells  : 0        cells added around the mesh bounding box
   min_coverage  : 0.5      fraction of a cell inside the mesh to be ocean
   samples       : 4        points per cell edge for the coverage
+  use_ice_mask  : true     ocean cells must also be mostly ice-allowed in
+                           fix/ice_mask.gr3 (gen_ice_mask): land above MSL
+                           and intertidal flats become CICE land
+  min_ice_fraction : 0.5   that "mostly": mean of the node mask over the
+                           cell's sample points
   min_depth     : 2.0      shallower ocean cells get this depth (m) in
                            the bathymetry file
 
@@ -49,7 +54,8 @@ from coho.core.config import load_config, model_dir
 R_EARTH = 6371220.0          # CICE radius (m), icepack_parameters radius
 PRODUCTS = ("grid_cice.nc", "kmt_cice.nc", "bathy_cice.nc", "mesh_cice.nc")
 DEFAULTS = {"resolution_km": 4.0, "margin_cells": 0, "min_coverage": 0.5,
-            "samples": 4, "min_depth": 2.0}
+            "samples": 4, "min_depth": 2.0, "use_ice_mask": True,
+            "min_ice_fraction": 0.5}
 
 
 def settings(cfg: dict) -> dict:
@@ -138,9 +144,12 @@ def grid_fields(g: dict) -> dict:
             "hus": hus, "angle": zero, "anglet": zero}
 
 
-def coverage_and_depth(lon, lat, dep, tris, g: dict, samples: int):
+def coverage_and_depth(lon, lat, dep, tris, g: dict, samples: int,
+                       node_field=None):
     """Fraction of each cell inside the mesh, and the mean hgrid depth over
-    the sample points inside the mesh (NaN where none is)."""
+    the sample points inside the mesh (NaN where none is). With
+    `node_field` (one value per node, e.g. the ice mask), also its mean over
+    the same points (third value; NaN where no point is inside)."""
     import numpy as np
     from matplotlib.tri import Triangulation, LinearTriInterpolator
     nx, ny, k = g["nx"], g["ny"], int(samples)
@@ -149,9 +158,13 @@ def coverage_and_depth(lon, lat, dep, tris, g: dict, samples: int):
     tri = Triangulation(lon, lat, tris)
     finder = tri.get_trifinder()
     interp = LinearTriInterpolator(tri, dep, trifinder=finder)
+    finterp = (LinearTriInterpolator(tri, np.asarray(node_field, "f8"),
+                                     trifinder=finder)
+               if node_field is not None else None)
     off = (np.arange(k) + 0.5) / k
     inside = np.zeros((ny, nx))
     dsum = np.zeros((ny, nx))
+    fsum = np.zeros((ny, nx))
     for ia, a in enumerate(off):
         for b in off:
             px = g["lon0"] + (np.arange(nx) + b) * g["dlon"]
@@ -161,10 +174,16 @@ def coverage_and_depth(lon, lat, dep, tris, g: dict, samples: int):
             ok = ~np.ma.getmaskarray(d)
             inside += ok
             dsum += np.where(ok, np.ma.filled(d, 0.0), 0.0)
+            if finterp is not None:
+                fv = finterp(X, Y)
+                fsum += np.where(ok, np.ma.filled(fv, 0.0), 0.0)
         print(f"    coverage: sub-row {ia + 1}/{k} done", flush=True)
     cov = inside / (k * k)
     with np.errstate(invalid="ignore", divide="ignore"):
         depth = np.where(inside > 0, dsum / inside, np.nan)
+        field = np.where(inside > 0, fsum / inside, np.nan)
+    if node_field is not None:
+        return cov, depth, field
     return cov, depth
 
 
@@ -332,8 +351,32 @@ def run_gen_cice_grid(cfg: dict) -> bool:
           f"lon {g['lon0']:.3f} + {g['dlon']:.5f}, lat {g['lat0']:.3f} + "
           f"{g['dlat']:.5f} deg")
     f = grid_fields(g)
-    cov, depth = coverage_and_depth(lon, lat, dep, tris, g, s["samples"])
-    kmt = (cov >= float(s["min_coverage"])).astype(float)
+    ice_ok = None
+    if s["use_ice_mask"]:
+        from coho.models.schism_mice.preprocess.gen_ice_mask import (
+            MASK_FILE, read_ice_mask,
+        )
+        ice_ok = read_ice_mask(cfg)
+        if ice_ok is None:
+            print(f"ERROR: fix/{MASK_FILE} not found: run gen_ice_mask first "
+                  f"(--phase setup), or set cice_grid.use_ice_mask: false.")
+            return False
+        if ice_ok.size != lon.size:
+            print(f"ERROR: fix/{MASK_FILE} has {ice_ok.size} nodes, "
+                  f"hgrid.ll {lon.size}: remake it for this mesh.")
+            return False
+    if ice_ok is None:
+        cov, depth = coverage_and_depth(lon, lat, dep, tris, g, s["samples"])
+        kmt = (cov >= float(s["min_coverage"])).astype(float)
+    else:
+        cov, depth, frac = coverage_and_depth(lon, lat, dep, tris, g,
+                                              s["samples"], ice_ok)
+        inside = cov >= float(s["min_coverage"])
+        kmt = (inside & (np.nan_to_num(frac, nan=0.0)
+                         >= float(s["min_ice_fraction"]))).astype(float)
+        print(f"  ice mask: {int(inside.sum() - kmt.sum())} cells inside "
+              f"the mesh made land (land / intertidal, "
+              f"fix/{MASK_FILE})")
     depth = np.where(kmt > 0, np.fmax(np.nan_to_num(depth, nan=0.0),
                                       float(s["min_depth"])), 0.0)
     print(f"  ocean cells: {int(kmt.sum())} of {kmt.size} "

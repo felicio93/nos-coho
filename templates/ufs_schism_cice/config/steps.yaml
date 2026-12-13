@@ -29,6 +29,7 @@ replicate_fix:    false # property .gr3 files, tvd.prop, estuary.gr3 interpolate
 gen_nudge_gr3:    true  # fix/TEM_nudge.gr3 + SAL_nudge.gr3 along the open boundaries
                      # (nudge_gr3; kept if present)
 gen_estuary:      true  # fix/estuary.gr3 + bin/*.in files for the HYCOM utilities
+gen_ice_mask:     true  # fix/ice_mask.gr3: no ice at land / intertidal nodes (depth > tide amplitude sum + margin)
 gen_cice_grid:    true  # fix/cice/: CICE grid, kmt, bathymetry, ESMF mesh from hgrid.ll
                      # (cice_grid: in modelsetup.yaml; SLURM; kept if present)
 inspect_mesh:     true  # Plot all fix/ input files + mesh resolution + vertical layers (SLURM)

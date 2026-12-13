@@ -125,9 +125,11 @@ dt_atmos: 720
 # intervals), so coupling_dt=3600 is physically correct for this workflow.
 # UFS-SCHISM+CICE: the ice-ocean exchange (freezing potential, melt water,
 # salt, stress) needs a short interval; the UFS-Coastal Bering test and
-# Scott Durski's Bering runs couple every 180 s (= ice_dt). Must be a
+# Scott Durski's Bering runs couple every 180 s (= ice_dt). 300 s here,
+# the same ice step and exchange interval as schism_mice (nstep_ice = 5 at
+# dt = 60 s), so the two ice models are compared on equal terms. Must be a
 # multiple of ice_dt and of the SCHISM dt.
-coupling_dt: 180
+coupling_dt: 300
 
 # =============================================================================
 # UFS model coupling configuration
@@ -180,7 +182,8 @@ ocn_omp_num_threads: 1
 # Sea runs); the keys below are what changes between projects.
 #
 # CICE time step (s). The coupling interval (coupling_dt) must be a multiple.
-ice_dt: 180
+# 300 s = the MICE ice step of schism_mice (dt 60 s x nstep_ice 5).
+ice_dt: 300
 # CICE blocks (cells). With max_blocks = -1 CICE sizes the block arrays itself;
 # land-only blocks are dropped, so smaller blocks balance better.
 ice_block_size_x: 20

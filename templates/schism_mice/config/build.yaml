@@ -19,16 +19,20 @@ build:
     schism:
       repo: https://github.com/schism-dev/schism.git
       ref: master
-    # the same SCHISM with the MICE restart read patched (rank 0 reads each
-    # ice variable of hotstart.nc and broadcasts it; upstream every rank
-    # read its nodes one by one: on 6512 Gaea ranks that I/O storm broke
-    # the November start, ihot_mice = 1). Own checkout, so the unpatched
-    # builds sharing "schism" stay clean.
+    # the same SCHISM with two MICE patches (coho/build/patches):
+    #   mice_restart_read_bcast: rank 0 reads each ice variable of
+    #     hotstart.nc and broadcasts it (upstream every rank reads its nodes
+    #     one by one), and the restart aborts name the variable;
+    #   mice_ice_mask: no ice at the nodes of fix/ice_mask.gr3 marked 0
+    #     (land / intertidal, gen_ice_mask): thermodynamics skipped there and
+    #     any ice removed (initial, restart or advected).
+    # Own checkout, so the unpatched builds sharing "schism" stay clean.
     schism-mice:
       repo: https://github.com/schism-dev/schism.git
       ref: master
       patches:
         - {dir: ".", file: mice_restart_read_bcast.patch}
+        - {dir: ".", file: mice_ice_mask.patch}
 
   targets:
     # SCHISM with the multi-class sea-ice module (Icepack): USE_MICE needs

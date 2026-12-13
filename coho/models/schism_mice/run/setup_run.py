@@ -8,7 +8,9 @@ run profile:
 
   * executables.schism_mice (a build with USE_MICE and PREC_EVAP)
   * fix/ links: the SCHISM files plus namelist.icepack (Icepack reads it
-    from the run directory)
+    from the run directory) and ice_mask.gr3 (gen_ice_mask; read by the
+    mice_ice_mask patch: no ice at its 0 nodes; without the file every node
+    may carry ice)
   * group inputs: the SCHISM ones plus the group's mice.nml (gen_mice_nml)
   * first group: when its mice.nml starts the ice from HYCOM
     (ihot_mice = 2), the gen_ice_hotstart sentinel, i.e. hotstart.nc holds
@@ -28,7 +30,7 @@ from coho.models.schism.run.setup_run import (
 )
 from coho.models.schism_mice import mice_nml
 
-FIX_LINKS   = list(SCHISM_FIX_LINKS) + ["namelist.icepack"]
+FIX_LINKS   = list(SCHISM_FIX_LINKS) + ["namelist.icepack", "ice_mask.gr3"]
 INPUT_LINKS = list(SCHISM_INPUT_LINKS) + ["mice.nml"]
 
 

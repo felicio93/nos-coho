@@ -35,6 +35,7 @@ from coho.models.schism_mice import mice_nml
 
 class SchismMiceDriver(SchismDriver):
     name = "SCHISM+MICE"
+    setup_steps = SchismDriver.setup_steps | {"gen_ice_mask"}
 
     def _first_ihot_mice(self):
         p = model_dir(self.cfg) / "fix" / "mice.nml"

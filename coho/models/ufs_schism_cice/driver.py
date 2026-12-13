@@ -37,7 +37,8 @@ from coho.models.ufs_schism.driver import UfsSchismDriver
 
 class UfsSchismCiceDriver(UfsSchismDriver):
     name = "UFS_SCHISM+CICE"
-    setup_steps = UfsSchismDriver.setup_steps | {"gen_cice_grid"}
+    setup_steps = UfsSchismDriver.setup_steps | {"gen_ice_mask",
+                                                 "gen_cice_grid"}
 
     def preprocess(self, only: Optional[str] = None):
         _slurm_jobs = super().preprocess(only=only)

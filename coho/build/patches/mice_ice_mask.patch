@@ -1,0 +1,175 @@
+diff --git a/src/Multi_ice/mice_init.F90 b/src/Multi_ice/mice_init.F90
+index 516b6c4f..a2429274 100644
+--- a/src/Multi_ice/mice_init.F90
++++ b/src/Multi_ice/mice_init.F90
+@@ -3,13 +3,17 @@ subroutine ice_init
+     use schism_glbl, only : rkind,pi,np,npa,ne,nea,mnei,mnei_p,nne,indel,xctr,yctr,area, &
+    &nstep_ice,fresh_wa_flux,net_heat_flux,xlon,ylat,rearth_eq,elnode,nnp,indnd,iplg,dt, &
+    &xnd,ynd,errmsg,lice_free_gb,in_dir,out_dir,len_in_dir,len_out_dir,ice_evap,ielg,i34, &
+-   &iself,nxq,zctr,dldxy
+-    use schism_msgp, only : myrank,parallel_abort,parallel_finalize,exchange_p2d
++   &iself,nxq,zctr,dldxy,np_global
++    use schism_msgp, only : myrank,parallel_abort,parallel_finalize,exchange_p2d,rtype,comm
+     use mice_module
+     use mice_therm_mod
+     use icedrv_main, only: set_icepack, init_icepack, alloc_icepack
+     implicit none
+     integer :: i,j,ie,istat,nd,nd2,m,mm,indx,jj,id
++    integer :: ne_mask,np_mask
++    logical :: lmask
++    real(rkind) :: xtmp,ytmp
++    real(rkind),allocatable :: mask_gb(:)
+     real(rkind) :: sum1,meancos,local_cart(2,3),jacobian2D(2,2),jacobian2D_inv(2,2), &
+    &det,der_transp(3,2),derivative_stdbf(2,3),ar1,ar2
+ 
+@@ -50,6 +54,34 @@ subroutine ice_init
+     if(salt_ice<0.or.salt_water<0) call parallel_abort('ice_init: salt_water')
+     
+     ice_dt=dt*nstep_ice
++
++    !Ice mask (ice_mask.gr3, 1: ice allowed, 0: no ice), optional: nodes that
++    !dry at low tide or lie above MSL get no ice. Rank 0 reads, all get it.
++    allocate(ice_ok(npa),stat=istat)
++    if(istat/=0) call parallel_abort('ice_init: alloc ice_ok')
++    ice_ok=.true.
++    inquire(file=in_dir(1:len_in_dir)//'ice_mask.gr3',exist=lmask)
++    if(lmask) then
++      allocate(mask_gb(np_global),stat=istat)
++      if(istat/=0) call parallel_abort('ice_init: alloc mask_gb')
++      if(myrank==0) then
++        open(32,file=in_dir(1:len_in_dir)//'ice_mask.gr3',status='old')
++        read(32,*)
++        read(32,*)ne_mask,np_mask
++        if(np_mask/=np_global) call parallel_abort('ice_init: ice_mask.gr3 np')
++        do i=1,np_global
++          read(32,*)j,xtmp,ytmp,mask_gb(i)
++        enddo !i
++        close(32)
++      endif
++      call mpi_bcast(mask_gb,np_global,rtype,0,comm,istat)
++      do i=1,npa
++        ice_ok(i)=mask_gb(iplg(i))>0.5d0
++      enddo !i
++      n_ice_masked=count(mask_gb<=0.5d0)
++      deallocate(mask_gb)
++      if(myrank==0) write(16,*)'ice_init: ice_mask.gr3 read; nodes without ice:',n_ice_masked
++    endif !lmask
+     cos_io=cos(theta_io/180*pi)
+     sin_io=sin(theta_io/180*pi)
+ 
+diff --git a/src/Multi_ice/mice_module.F90 b/src/Multi_ice/mice_module.F90
+index 37448211..a7fd93bd 100644
+--- a/src/Multi_ice/mice_module.F90
++++ b/src/Multi_ice/mice_module.F90
+@@ -49,6 +49,10 @@ MODULE mice_module
+   real(rkind) :: ice_cutoff,theta_io,cos_io,sin_io,mevp_alpha1,mevp_alpha2, &
+   &h_ml0,salt_ice,salt_water
+   integer :: ice_tests,ice_advection,ice_therm_on,ievp,mevp_rheol_steps,niter_fct
++  !ice_ok(npa): .false. at nodes where no sea ice may exist (land / intertidal,
++  !from ice_mask.gr3 if present; all .true. otherwise)
++  logical,allocatable :: ice_ok(:)
++  integer :: n_ice_masked=0
+ 
+ NAMELIST /ice_dyn/ whichEVP, Pstar, delta_min, evp_rheol_steps, Cd_oce_ice, &
+ ice_gamma_fct, ice_diff, theta_io,ice_ave_steps, c_pressure
+diff --git a/src/Multi_ice/mice_step.F90 b/src/Multi_ice/mice_step.F90
+index 7a1636d4..f2963ecd 100644
+--- a/src/Multi_ice/mice_step.F90
++++ b/src/Multi_ice/mice_step.F90
+@@ -83,7 +83,7 @@ subroutine step_therm1 (dt)
+     ! column packge includes
+     use icepack_intfc, only: icepack_step_therm1
+     use schism_glbl, only : idry
+-    use mice_module, only : stress_atmice_x,stress_atmice_y
++    use mice_module, only : stress_atmice_x,stress_atmice_y,ice_ok
+     implicit none
+ 
+     logical (kind=log_kind) :: & 
+@@ -181,7 +181,7 @@ subroutine step_therm1 (dt)
+     enddo ! i
+ 
+     do i = 1, nx
+-      !if(idry(i)==1) cycle
++      if(.not.ice_ok(i)) cycle !no ice at land/intertidal nodes (ice_mask.gr3)
+       if (tr_aero) then
+         ! trcrn(nt_aero) has units kg/m^3
+         do n=1,ncat
+@@ -342,6 +342,7 @@ subroutine step_therm2 (dt)
+     ! column package_includes
+     use icepack_intfc, only: icepack_step_therm2
+     use schism_glbl, only : idry
++    use mice_module, only : ice_ok
+     implicit none
+ 
+     real (kind=dbl_kind), intent(in) :: &
+@@ -373,7 +374,7 @@ subroutine step_therm2 (dt)
+     !-----------------------------------------------------------------
+ 
+     do i = 1, nx
+-      !if(idry(i)==1) cycle
++      if(.not.ice_ok(i)) cycle !no ice at land/intertidal nodes (ice_mask.gr3)
+        ! wave_sig_ht - compute here to pass to add new ice
+        if (tr_fsd) &
+        wave_sig_ht(i) = c4*SQRT(SUM(wave_spectrum(i,:)*dwavefreq(:)))
+@@ -1347,6 +1348,45 @@ end subroutine coupling_prep
+ 
+ !=======================================================================
+ 
++subroutine zero_masked_ice ()
++    ! Remove all ice and snow at the nodes of ice_mask.gr3 without ice
++    ! (land / intertidal): they come from the initial ice, a restart or
++    ! advection from neighbouring nodes.
++    use icepack_intfc, only: icepack_aggregate
++    use mice_module, only : ice_ok,n_ice_masked
++    implicit none
++    integer (kind=int_kind) :: i, n, ntrcr, nt_Tsfc
++    character(len=*), parameter :: subname='(zero_masked_ice)'
++
++    if (n_ice_masked == 0) return
++    call icepack_query_tracer_sizes(ntrcr_out=ntrcr)
++    call icepack_query_tracer_indices(nt_Tsfc_out=nt_Tsfc)
++    do i = 1, nx
++       if (ice_ok(i)) cycle
++       aicen(i,:) = c0
++       vicen(i,:) = c0
++       vsnon(i,:) = c0
++       trcrn(i,1:ntrcr,:) = c0
++       do n = 1, ncat
++          trcrn(i,nt_Tsfc,n) = Tf(i)
++       enddo
++       call icepack_aggregate (ncat=ncat,                     &
++                    aicen=aicen(i,:), trcrn=trcrn(i,1:ntrcr,:), &
++                    vicen=vicen(i,:), vsnon=vsnon(i,:),       &
++                    aice =aice (i),   trcr =trcr (i,1:ntrcr), &
++                    vice =vice (i),   vsno =vsno (i),         &
++                    aice0=aice0(i),                           &
++                    ntrcr=ntrcr,                              &
++                    trcr_depend=trcr_depend    (1:ntrcr),     &
++                    trcr_base=trcr_base        (1:ntrcr,:),   &
++                    n_trcr_strata=n_trcr_strata(1:ntrcr),     &
++                    nt_strata=nt_strata        (1:ntrcr,:))
++    enddo
++    call icepack_warnings_flush(ice_stderr)
++    if (icepack_warnings_aborted()) call icedrv_system_abort(string=subname, &
++        file=__FILE__, line=__LINE__)
++end subroutine zero_masked_ice
++
+ module subroutine step_icepack()
+ 
+    use schism_glbl, only: rkind,pi,np,npa,nvrt,uu2,vv2,time_stamp,windx,windy,xnd,ynd, &
+@@ -1415,6 +1455,7 @@ module subroutine step_icepack()
+ 
+ 
+     call schism_to_icepack
++    call zero_masked_ice ()
+ 
+     !-----------------------------------------------------------------
+     ! tendencies needed by schism
+@@ -1583,6 +1624,7 @@ module subroutine step_icepack()
+     ! snow redistribution and metamorphosis
+     !-----------------------------------------------------------------
+ 
++    call zero_masked_ice () !ice advected into masked nodes
+     if(tr_snow) call step_snow(dt)
+ 
+     !-----------------------------------------------------------------

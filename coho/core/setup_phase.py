@@ -13,11 +13,13 @@ because each step reads what the earlier ones made:
   replicate_fix     property files interpolated from replicate_from
   gen_nudge_gr3     TEM/SAL_nudge.gr3 along the open boundaries
   gen_estuary       fix/estuary.gr3 + bin/*.in for the HYCOM utilities
+  gen_ice_mask      fix/ice_mask.gr3: nodes that may carry sea ice (depth >
+                    tidal amplitude sum + margin; ice models)
   gen_wwmbnd        fix/wwmbnd.gr3 (schism_wwm)
   gen_ww3_mesh      mesh.msh, mod_def.ww3, ww3_ESMFmesh.nc (ufs_schism_ww3)
   gen_ww3_points    ww3_points.list from station.in (ufs_schism_ww3)
   gen_cice_grid     fix/cice/: CICE grid, kmt, bathymetry, ESMF mesh from
-                    hgrid.ll (ufs_schism_cice, SLURM job)
+                    hgrid.ll and ice_mask.gr3 (ufs_schism_cice, SLURM job)
   inspect_mesh      plots of every fix/ file (SLURM job)
 
 A driver lists the steps it supports in `setup_steps`; an enabled step it
@@ -29,7 +31,7 @@ from typing import Optional
 
 SETUP_STEPS = (
     "gen_vgrid", "gen_partition", "gen_constant_gr3", "replicate_fix",
-    "gen_nudge_gr3", "gen_estuary", "gen_wwmbnd", "gen_ww3_mesh", "gen_ww3_points",
+    "gen_nudge_gr3", "gen_estuary", "gen_ice_mask", "gen_wwmbnd", "gen_ww3_mesh", "gen_ww3_points",
     "gen_cice_grid", "inspect_mesh",
 )
 
@@ -74,6 +76,14 @@ def _gen_estuary(cfg, config_dir):
     run_gen_estuary(cfg)
 
 
+def _gen_ice_mask(cfg, config_dir):
+    from coho.models.schism_mice.preprocess.gen_ice_mask import (
+        run_gen_ice_mask,
+    )
+    if not run_gen_ice_mask(cfg):
+        raise SystemExit(1)
+
+
 def _gen_wwmbnd(cfg, config_dir):
     from coho.models.schism_wwm.preprocess.gen_wwmbnd import (
         run_gen_wwmbnd,
@@ -114,6 +124,7 @@ _RUNNERS = {
     "replicate_fix": _replicate_fix,
     "gen_nudge_gr3": _gen_nudge_gr3,
     "gen_estuary": _gen_estuary,
+    "gen_ice_mask": _gen_ice_mask,
     "gen_wwmbnd": _gen_wwmbnd,
     "gen_ww3_mesh": _gen_ww3_mesh,
     "gen_ww3_points": _gen_ww3_points,

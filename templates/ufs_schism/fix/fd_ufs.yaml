@@ -532,6 +532,10 @@ field_dictionary:
       canonical_units: m
       description: sea-ice export - volume of ice per unit area
     #
+    - standard_name: Si_hi
+      canonical_units: m
+      description: sea-ice export - ice thickness (used by the SCHISM cap in UFS SCHISM+CICE)
+    #
     - standard_name: Si_snowh
       canonical_units: m
       description: sea-ice export - surface_snow_water_equivalent
