@@ -1103,6 +1103,16 @@ coho --new-project --model ufs_schism_ww3 --id 01 --dir $SWF_PROJ   # reference 
 coho --run --phase setup --only gen_ww3_mesh --config $CFG
 ```
 
+  On a mesh with very shallow coastal nodes (clipped to 0 m or a few metres),
+  set `IMPSOURCE = F` and `FMICHE = 0.800` in `fix/namelists.nml` **before**
+  this step: with the template's implicit source terms WW3 never applies its
+  depth limiter, and in a storm Hs grew above the water depth until WW3
+  crashed (user guide, Known limitations, "WW3 in very shallow water").
+  `ww3_grid` stores these settings in `mod_def.ww3`; changing them later
+  means moving `mod_def.ww3`, `ST4TABUHF2.bin` and `ww3_ESMFmesh.nc` aside and
+  running the step again. Also check the mesh for elements that collapse in
+  single precision (WW3 aborts with `AREA SMALLER ZERO IN PDLIB`).
+
   `mesh.msh` is written with the hgrid's node and element numbering. WW3
   numbers its nodes in file order and the UFS cap takes element *i* of
   `ww3_ESMFmesh.nc` as WW3 node *i*, so the three files must keep the SCHISM
@@ -1156,7 +1166,8 @@ SCHISM's internal multi-class ice module (MICE, Icepack). Everything of
 coho --new-project --model schism_mice --id 51 --dir $SWF_PROJ
 # fix/: mice.nml, namelist.icepack (templates), param.nml with nws = 2, ihconsv = 1,
 #       nstep_ice and the iof_mice outputs
-coho --run --phase build --config $CFG                       # target schism_mice (USE_MICE + PREC_EVAP)
+coho --run --phase build --config $CFG                       # target schism_mice (USE_MICE + PREC_EVAP + 2 patches)
+coho --run --phase setup --only gen_ice_mask --config $CFG   # fix/ice_mask.gr3: no ice on land / intertidal nodes
 coho --run --only download_hycom_ice --config $CFG           # DTN, only when fix/mice.nml has ihot_mice = 2
 coho --run --config $CFG                                     # + gen_mice_nml, gen_ice_hotstart; ERA5 snowfall -> sflux srate
 coho --run --phase run --config $CFG
@@ -1167,6 +1178,12 @@ coho --run --phase postprocess --config $CFG                 # + download_seaice
 hotstart); the later groups restart from the ice state in the chained SCHISM
 hotstart. A known SCHISM issue loses the HYCOM ice at the first step (see the
 MICE study note), so a HYCOM start currently behaves like an ice-free one.
+
+On a mesh that includes land or intertidal flats, `gen_ice_mask` is required:
+without it MICE grows fresh ice from the 0 psu salinity of dry nodes and
+Icepack aborts (`step_therm1`). Check `fix/ice_mask.png`; `mirror.out` of a
+run reports `ice_init: ice_mask.gr3 read; nodes without ice: N`. The ice step
+is 300 s (`nstep_ice = 5` at `dt = 60`), the same as CICE in section 17.
 
 ---
 
@@ -1179,7 +1196,8 @@ DATM + SCHISM + CICE6 through CMEPS (coastal mode). Everything of
 coho --new-project --model ufs_schism_cice --id 61 --dir $SWF_PROJ
 cp <mesh project>/fix/hgrid.gr3 <mesh project>/fix/hgrid.ll $SWF_PROJ/M61/fix/
 coho --run --phase build --config $CFG          # ufs_datm2sch2cice + HYCOM/combine/partition tools
-coho --run --phase setup --only gen_cice_grid --config $CFG   # fix/cice/ (SLURM, ~minutes)
+coho --run --phase setup --only gen_ice_mask --config $CFG    # fix/ice_mask.gr3 (needs TPXO), before the grid
+coho --run --phase setup --only gen_cice_grid --config $CFG   # fix/cice/ (SLURM, ~minutes); kmt uses the ice mask
 coho --run --phase setup --only gen_estuary --config $CFG     # bin/gen_hot_from_nc.in for gen_hotstart
 coho --init --config $CFG
 coho --run --config $CFG                        # + gen_ice_in (one ice_in per group)
@@ -1197,13 +1215,17 @@ strings $D/SCHISM-interface/CMakeFiles/schism.dir/SCHISM-ESMF/src/schism/schism_
 and after `gen_cice_grid`: `M61/fix/cice/cice_grid.png` (land mask and depth on
 the CICE grid). The job layout (`*_petlist_bounds` in `ufs_schism_cice.yaml`)
 must match `fix/run_test` (`-N 43 -n 3434` in the template: ATM 80, ICE 160,
-SCHISM 3194; `partition.prop` for 3194 cores). Coupling is every 180 s.
+SCHISM 3194; `partition.prop` for 3194 cores). CICE steps and couples every
+300 s (`ice_dt`, `coupling_dt`), the same ice step as MICE.
 
 In a run directory: `cice_grid -> fix/cice`, `ice_in`, `history/` (daily
 `iceh.<date>.nc`), `RESTART/iced.<date>.nc` at the end of the group (chained to
 the next group with `ice.restart_file`). `ice_diag.d` is CICE's log (area,
-extent, budgets). The SCHISM log's `Si_hi is not a StandardName` and
-`NUOPC/Instance/Connected` errors are harmless (unused fields).
+extent, budgets). A `Si_hi is not a StandardName` error in the SCHISM PET
+logs is not harmless: any ESMF error at start makes every PET write its full
+log (about 600 GB per month on the Alaska mesh). `Si_hi` is in the template
+`fd_ufs.yaml`; an older project needs it added to `fix/fd_ufs.yaml` and to
+each group's `I{ID}_<group>/fd_ufs.yaml`.
 
 ---
 
@@ -1235,6 +1257,18 @@ awk 'NR==2{np=$2} NR<=2{print; next} NR<=np+2{print $1, $2, $3, 0; next} {print}
 
 Check that `param.nml` uses the file (`ishapiro = -1` or `2` for
 `shapiro.gr3`; `itr_met = 3/4` and `h_tvd` for `tvd.prop`).
+
+**Another model on the same mesh and inputs** (`--model`): e.g. the Gaea year
+runs made M11-M15 (WWM, MICE, UFS, UFS+WW3, UFS+CICE) from the SCHISM
+project M10 without redoing its preprocessing:
+
+```bash
+python $WF/utils/make_variant.py --root $SWF_PROJ --base 10 --new 11 --model schism_wwm
+```
+
+Then size each new project's `fix/run_test` (and the PET lists of the UFS
+models) and run `--phase all`; the [Gaea tutorial](gaea.md), section 5,
+walks through all five.
 
 ---
 

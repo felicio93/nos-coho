@@ -29,6 +29,7 @@ walkthrough see the [Hercules tutorial](../tutorials/hercules.md).
 9. [Configuration reference](#configuration-reference)
 10. [Steps by phase](#steps-by-phase)
 11. [Running the workflow](#running-the-workflow)
+    - [Running on Gaea C6](#running-on-gaea-c6)
 12. [Run management in detail (Phase 4)](#run-management-in-detail-phase-4)
 13. [Post-processing (Phase 5)](#post-processing-phase-5)
 14. [Variant projects (sharing inputs)](#variant-projects-sharing-inputs)
@@ -39,8 +40,9 @@ walkthrough see the [Hercules tutorial](../tutorials/hercules.md).
 19. [Troubleshooting](#troubleshooting)
 20. [Utilities](#utilities)
 
-See also `tutorials/hercules.md` (copy-paste walkthrough for a real
-Hercules project) and `docs/AUDIT.md` (code review record, written before
+See also `tutorials/gaea.md` (for new users: a SCHISM year run on Gaea
+and its five coupled variants), `tutorials/hercules.md` (copy-paste
+walkthrough of every step of a Hercules project) and `docs/AUDIT.md` (code review record, written before
 the rename to NOS-COHO).
 
 ---
@@ -389,8 +391,13 @@ pip install -e $WF                       # exposes the `coho` command
 coho --setup-envs --config <cfg>     # on the DTN; creates/verifies coho_plot
 ```
 
-ERA5/GloFAS need a `~/.cdsapirc` on the DTN with your Copernicus key
-(`url: https://cds.climate.copernicus.eu/api`, `key: <uid>:<api-key>`).
+ERA5/GloFAS need a `~/.cdsapirc` on the DTN (Gaea: the login nodes) with
+your Copernicus key (`url: https://cds.climate.copernicus.eu/api`,
+`key: <uid>:<api-key>`); accept the ERA5 licence on the CDS and the GloFAS
+licence on the EWDS (`glofas.py` switches to the EWDS URL itself). Tides need
+the TPXO9 files `h_tpxo9.v1.nc` / `u_tpxo9.v1.nc` in `~/.local/share/tpxo/`
+(or `TPXO_ELEVATION` / `TPXO_VELOCITY`). The wave models' altimetry download
+reads `CCI_FTP_USER` / `CCI_FTP_PASS` (ESA CCI, eftp.ifremer.fr).
 
 The build phase needs `git` on the login node and the compilers, MPI, NetCDF
 and cmake modules named in the machine profile
@@ -407,7 +414,7 @@ Running the tool never writes into `$WF`; all generated data goes under
 ```bash
 # one of: schism | schism_2d | schism_wwm | schism_mice | ufs_schism |
 #         ufs_schism_ww3 | ufs_schism_cice | schism_wwm_mice
-coho --new-project --model ufs_schism_ww3 --id 14 --dir <project_dir>
+coho --new-project --model ufs_schism_ww3 --id 14 --dir <project_dir> --machine gaeac6   # default: hercules
 export CFG=<project_dir>/M14/config
 
 # edit $CFG/project.yaml, domain.yaml, modelsetup.yaml, steps.yaml
@@ -422,8 +429,9 @@ coho --run --phase all --config $CFG   # build -> setup -> preprocess -> run -> 
 ```
 
 `--new-project` creates `<project_dir>/M<id>/config/` from
-`templates/<model>/config/` (with `project_id`, `project_dir` and the build
-`source_root` filled in) and `M<id>/fix/` from `templates/<model>/fix/`. It
+`templates/<model>/config/` (with `project_id`, `project_dir`, the build
+`source_root` and the machine's partition, cluster/QOS lines and
+`conda_base` filled in; review `mail_user` and `conda_base`) and `M<id>/fix/` from `templates/<model>/fix/`. It
 refuses to overwrite a non-empty config directory. (It needs the repository
 checkout, i.e. `pip install -e`.) Copying `templates/<model>/config/*.yaml` by
 hand works too.
@@ -941,6 +949,52 @@ Notes:
   `--only` with a name that does not belong to the phase is an error.
 - Save output with `... 2>&1 | tee <project_dir>/M01/logs/<name>_$(date +%Y%m%d_%H%M%S).log`.
 
+### Running on Gaea C6
+
+`--new-project --machine gaeac6` takes the site settings from
+`coho/build/machines/gaeac6.yaml`: Intel oneAPI 2025.2 / Cray MPICH from
+spack-stack 2.1.1 (ESMF 8.9.1 for UFS), partition `batch`, QOS `normal`,
+192 cores per node, no memory requests, and `-M c6` added to every
+`sbatch`/`squeue`/`sacct`/`scancel` coho runs. Things that differ from
+Hercules:
+
+- **Downloads run on the login nodes** (`site.downloads: login`); there is no
+  DTN step.
+- **Use `-M c6` yourself** for the queue: `squeue -M c6 -u $USER`,
+  `sacct -M c6 ...`, `scancel -M c6 <id>`.
+- **Jobs may run 16 h** (`batch`). The 1.8 M-node Alaska mesh ran SCHISM,
+  WWM and UFS months in 3.5-4 h on 34-40 nodes, MICE and CICE months in
+  4-8 h (both given 16 h).
+- **One terminal per project.** Run each project's `--phase all` (or
+  `--phase run`) in the foreground of its own terminal, `PYTHONUNBUFFERED=1
+  coho ... 2>&1 | tee -a logs/<name>.log`, ideally inside `tmux`. Gaea drops
+  idle SSH sessions (`ServerAliveInterval 60` in the client's
+  `~/.ssh/config` helps). If a terminal closes, the jobs continue; run the
+  same command again to resume.
+- **Two login nodes** (`gaea64`, `gaea65`): processes started on one are not
+  visible to `ps`/`pgrep` on the other, and `tmux` sessions live on the node
+  that made them. `squeue -M c6` and the logs are the reliable status.
+- **UFS builds** need NCEPLIBS-sp 2.5.0, which spack-stack 2.1.1 lacks: the
+  UFS modulefile (`gaeac6_ufs_esmf891.lua`) points `CMAKE_PREFIX_PATH` to a
+  copy built once under `/ncrc/proj/nos-surge/`. `conda_base` in the profile
+  is the author's Miniforge: set your own in each project's `envs.yaml`.
+- **Job layouts used for the Alaska year runs** (6,512 SCHISM compute cores
+  and 16 scribes in every model, one `partition.prop` for all):
+
+  | Model | Nodes / tasks | PET lists |
+  |---|---|---|
+  | `schism`, `schism_wwm`, `schism_mice` | 34 / 6,528 | - |
+  | `ufs_schism` | 35 / 6,672 | MED, ATM 0-159; OCN 160-6671 |
+  | `ufs_schism_ww3` | 40 / 7,680 | MED, ATM 0-159; OCN 160-6671; WAV 6672-7679 |
+  | `ufs_schism_cice` (2 km CICE) | 48 / 9,216 | MED 0-2703; ATM 0-79; ICE 80-2703; OCN 2704-9215 |
+
+- **Cray MPICH** crashed in `PMPI_Alltoallv` with the mediator's default
+  `SUBSET` PIO rearranger while writing restarts; the UFS templates set
+  `med_pio_rearranger: "BOX"`.
+
+The [Gaea tutorial](../tutorials/gaea.md) walks through a full set of runs and
+lists the problems the first ones hit (section 7).
+
 ---
 
 ## Run management in detail (Phase 4)
@@ -1237,11 +1291,33 @@ Found while running (Nov 2026):
   3D extras (`iof_hydro` 20-24, 28) is ~72 GB and one week took 7.5-8+ h. The
   `nos-surge` QOS (`batch`, `windfall`) allows 8 h; `long` (16 h) is not
   available to the account. Turn off unneeded 3D outputs in UFS runs.
-- **Ice models.** `ufs_schism_cice` uses public code: the pinned CICE takes
-  snow only from negative `Faxa_rain` (with ERA5 all precipitation reaches the
-  ice as rain), boundary restoring needs `BRY_<year>.nc` files the workflow
-  does not make, and the first group starts ice free (or from a given CICE
-  restart). In `schism_wwm_mice` WWM does not see the ice.
+- **Ice models.** `ufs_schism_cice` builds public UFS-Coastal with one
+  local CICE patch (`cice_coastal_snow.patch`: in coastal mode the CICE cap
+  took snow only from negative `Faxa_rain`, so ERA5 snow reached the ice as
+  rain); boundary restoring needs `BRY_<year>.nc` files the workflow does
+  not make, and the first group starts ice free (or from a given CICE
+  restart). In `schism_wwm_mice` WWM does not see the ice. Both ice models
+  need the ice mask on meshes with land or intertidal nodes
+  ([Ice mask](#ice-mask)).
+- **WW3 in very shallow water.** With the PDLIB implicit scheme and
+  implicit source terms (`IMPSOURCE = T` in `namelists.nml`, the UFS
+  template's setting), WW3's source routine returns before the Miche-style
+  depth limiter (`MLIM`), and depth-induced breaking alone did not hold the
+  energy of large swell running onto very shallow nodes: on the Alaska mesh
+  (coast clipped to 0 m, a western area clipped to 3 m) Hs grew to 1.5 x the
+  water depth over hours of a February 2025 storm until WW3 crashed in
+  `w3sin4` (segmentation fault). `IMPSOURCE = F` (explicit source terms) with
+  `FMICHE = 0.8` (Hs at most 0.8 x depth) kept Hs/depth at 0.33 in the same
+  storm at no measurable cost. `&UNST` and `&MISC` are read by `ww3_grid` and
+  stored in `mod_def.ww3`: after changing them, move `fix/mod_def.ww3`,
+  `ST4TABUHF2.bin` and `ww3_ESMFmesh.nc` aside and re-run `gen_ww3_mesh`.
+- **Settings changed after preprocessing.** A run reads some files from its
+  group's own copy in `I{ID}_<group>/` (`param.nml`, `fd_ufs.yaml`,
+  `ufs.configure`, `ice_in`, `datm_in`, ...) and others through a link to
+  `fix/` (`namelists.nml`, `mod_def.ww3`, `ice_mask.gr3`, the mesh files);
+  `ls -l R{ID}_<group>/` shows which. An executable is copied into the run
+  folder by `setup_run`: after a rebuild, copy the new one into the run
+  folders of groups not yet run.
 - **Templates.** `templates/schism_wwm/fix/param.nml` still has `ibdef`
   (SCHISM master needs `nbdef`; an unread name aborts the namelist read).
 
@@ -1274,6 +1350,11 @@ Found while running (Nov 2026):
 | combine job ended `TIMEOUT`; `schout_N.nc.incomplete` files | the per-rank files are kept: shorten the job (fewer outputs) and re-run `submit_run`; if a combine did complete but was not recorded (monitor stopped), check the `schout_N.nc` sizes against an earlier group and `touch outputs/combine_output.done` before re-running |
 | the terminal running `submit_run` disconnected | the SLURM jobs keep going; re-run the same `submit_run` command, it resumes from where the group is (completed model run -> combine, chain, next group) |
 | UFS+CICE run: no `Fioi_meltw` in the cap object, or SCHISM gets no ice | the build lost `UFS_CICE` for the cap: see `compile_definitions` |
+| next group aborts reading its hotstart (`mice_init: nc ...`, `init: nc time1`) and the earlier combine "COMPLETED" | `combine_hotstart7` stopped early (it exits 0) because its per-core files disappeared; `myout_cmb` in the earlier group's `outputs/` says `Input hot not there`. The monitor now waits for a running combine and checks the combined file before deleting the per-core files; update the monitors of an existing project with `utils/refresh_monitors.py`. A truncated hotstart whose per-core files are gone can only be remade by rerunning that group |
+| Icepack abort `step_therm1` (MICE in `nonfatal_*`, CICE in `myout`): `zTin > Tmax` with salinity ~0, then an energy conservation error | ice on land or intertidal nodes of an unclipped mesh: make `fix/ice_mask.gr3` (`gen_ice_mask`), remake the CICE grid, rerun from the first group |
+| WW3 segmentation fault in `w3sin4` after days of a storm | Hs above the water depth at very shallow nodes: see "WW3 in very shallow water" in [Known limitations](#known-limitations) |
+| hundreds of GB of `PET*.ESMF_LogFile` in UFS run folders | an ESMF/NUOPC error at start (e.g. `Si_hi is not a StandardName`) makes `ESMF_LOGKIND_Multi_On_Error` write everything: fix the cause (`Si_hi` is in the template `fd_ufs.yaml`; existing groups read `I{ID}_<group>/fd_ufs.yaml`) |
+| WW3 setup or first step: `AREA SMALLER ZERO IN PDLIB` | an element collapses in single precision (WW3 stores node coordinates as 4-byte reals): move the nodes apart or remake the mesh with a minimum edge length |
 
 ---
 
@@ -1287,6 +1368,8 @@ Stand-alone tools in `utils/` (not workflow steps; run them by hand):
 | `compare_runs.py maps` | side-by-side GIFs (2 x 2 for four runs) of out2d or 3D fields at a layer (`--vars temperature salinity verticalVelocity`, ranges from the first run's `plot_outputs_vars`), whole mesh and `plot_zooms`; `--max-mb 10` thins frames until each GIF fits. Run on a compute node |
 | `compare_runs.py fixmaps` | the `inspect_mesh` plots of every run tiled one panel per run |
 | `compare_runs.py argo` | Argo profile matrix and skill histograms with one colour per run, on the profiles all runs collocated |
+| `make_variant.py` | a variant project from a base: same model with other boundary flags, or (`--model`) another model on the same mesh and inputs; see [Variant projects](#variant-projects-sharing-inputs) |
+| `refresh_monitors.py <project dir>` | re-render `auto_hotstart.py` in every run folder without `run.done` from the current template, keeping each folder's settings (previous file kept as `auto_hotstart.py.prev`); a running monitor keeps its code, the next group uses the new one |
 | `merge_source_nc.py` | merge `source.nc` files (e.g. GloFAS rivers of `gen_source` plus a USGS gauge); run after `gen_source`, before `setup_run` |
 | `check_config_templates.py` | consistency checks of `templates/` |
 | `check_mesh_orientation.py` | clockwise / zero-area elements of a mesh |
