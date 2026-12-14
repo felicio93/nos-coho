@@ -21,43 +21,39 @@ on NOAA RDHPC **Hercules** and **Gaea C6** (machine profiles in
 %%{init: {"markdownAutoWrap": false, "flowchart": {"wrappingWidth": 2000, "htmlLabels": true}}}%%
 flowchart TB
   m0["SCHISM (2D or 3D)"]:::schism
-  mv["make_variant --model · same mesh and inputs"]:::tool
+  mv["make_variant --model · same mesh and inputs"]:::coho
   subgraph SA["SCHISM with built-in modules"]
-    direction LR
-    mw["schism_wwm"]:::intwave
-    mi["schism_mice"]:::intice
-    mwi["schism_wwm_mice"]:::intwaveice
+    direction TB
+    mw["schism_wwm"]:::intwave ~~~ mi["schism_mice"]:::intice ~~~ mwi["schism_wwm_mice"]:::intwaveice
   end
   subgraph UFS["UFS-Coastal · DATM atmosphere + CMEPS mediator"]
-    direction LR
-    u0["ufs_schism"]:::ufsschism
-    uw["ufs_schism_ww3"]:::ufswave
-    ui["ufs_schism_cice"]:::ufsice
-    uwi["ufs_schism_ww3_cice · in progress"]:::planned
+    direction TB
+    u0["ufs_schism"]:::ufsschism ~~~ uw["ufs_schism_ww3"]:::ufswave ~~~ ui["ufs_schism_cice"]:::ufsice ~~~ uwi["ufs_schism_ww3_cice · in progress"]:::planned
   end
   m0 -.-> mv
   mv -.-> SA
   mv -.-> UFS
-  classDef shared fill:#0E2F57,stroke:#6FA3DB,color:#E9F5FB
-  classDef user fill:#FFFFFF,stroke:#0B2545,stroke-dasharray:4 3,color:#071A31
-  classDef schism fill:#3B88C4,stroke:#0B2545,color:#FFFFFF
+  classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,color:#071A31
+  classDef coho fill:transparent,stroke:#071A31,stroke-width:2px
+  classDef schism fill:#1F5FA8,stroke:#071A31,color:#FFFFFF
   classDef wave fill:#9BE3E8,stroke:#0E2F57,color:#071A31
   classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
   classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:3px,color:#071A31
   classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
   classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef ufsshared fill:#0E2F57,stroke:#F28B6E,stroke-width:3px,color:#E9F5FB
-  classDef ufsschism fill:#3B88C4,stroke:#F28B6E,stroke-width:3px,color:#FFFFFF
+  classDef ufs fill:transparent,stroke:#F28B6E,stroke-width:3px
+  classDef ufsschism fill:#1F5FA8,stroke:#F28B6E,stroke-width:3px,color:#FFFFFF
   classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:3px,color:#071A31
   classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,color:#071A31
   classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
-  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
+  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3
   style SA fill:transparent,stroke:#071A31,stroke-width:2px
   style UFS fill:transparent,stroke:#F28B6E,stroke-width:2px
 ```
 
 Colours follow the logo: **blue** SCHISM, **aqua** waves (WWM, WW3), **white** sea ice
-(MICE, CICE), **gray** waves and ice together, **navy** parts all models share. Outlines show the coupling: **black**
+(MICE, CICE), **gray** waves and ice together, transparent boxes are
+coho itself (build, downloads, the run chain). Outlines show the coupling: **black**
 inside SCHISM, **orange** (the logo's baitfish) through the UFS-Coastal mediator.
 A dashed border marks a model in progress here, and the files you provide in the
 workflow below.
@@ -80,64 +76,50 @@ workflow below.
 %%{init: {"markdownAutoWrap": false, "flowchart": {"wrappingWidth": 2000, "htmlLabels": true}}}%%
 flowchart TB
   subgraph IN["You provide"]
-    direction LR
-    mesh["mesh: hgrid.gr3"]:::user
-    fixf["optional fix/ files: stations, river points"]:::user
-    tpxo["TPXO9 tide files"]:::user
+    direction TB
+    mesh["mesh: hgrid.gr3"]:::user ~~~ fixf["optional fix/ files: stations, river points"]:::user ~~~ tpxo["TPXO9 tide files"]:::user
   end
   subgraph BUILD["Build"]
-    direction LR
-    b1["SCHISM · UFS-Coastal · utilities, compiled from source"]:::shared
+    direction TB
+    b1["SCHISM · UFS-Coastal · utilities, compiled from source"]:::coho
   end
   subgraph SETUP["Setup · once per project"]
-    direction LR
-    s1["vgrid.in · partition.prop · property files · nudging zone"]:::schism
-    s2a["wwmbnd.gr3 (WWM)"]:::intwave
-    s2b["mesh.msh · mod_def.ww3 (WW3)"]:::ufswave
-    s3a["ice_mask.gr3 (MICE, CICE)"]:::ice
-    s3b["CICE grid (CICE)"]:::ufsice
+    direction TB
+    s1["vgrid.in · partition.prop · property files · nudging zone"]:::schism ~~~ s2a["wwmbnd.gr3 (WWM)"]:::intwave ~~~ s2b["mesh.msh · mod_def.ww3 (WW3)"]:::ufswave ~~~ s3a["ice_mask.gr3 (MICE, CICE)"]:::ice ~~~ s3b["CICE grid (CICE)"]:::ufsice
   end
   subgraph PRE["Preprocess · every month"]
-    direction LR
-    dl["coho downloads HYCOM · ERA5 · GloFAS"]:::shared
-    p1["tides · rivers · sflux · hotstart · boundary and nudging files"]:::schism
-    p4["DATM forcing · UFS configuration"]:::ufsshared
-    p2a["wwminput.nml (WWM)"]:::intwave
-    p2b["ww3_shel.nml (WW3)"]:::ufswave
-    p3a["mice.nml · ice in hotstart.nc (MICE)"]:::intice
-    p3b["ice_in (CICE)"]:::ufsice
+    direction TB
+    dl["coho downloads HYCOM · ERA5 · GloFAS"]:::coho ~~~ p1["tides · rivers · sflux · hotstart · boundary and nudging files"]:::schism ~~~ p4["DATM forcing · UFS configuration"]:::ufs ~~~ p2a["wwminput.nml (WWM)"]:::intwave ~~~ p2b["ww3_shel.nml (WW3)"]:::ufswave ~~~ p3a["mice.nml · ice in hotstart.nc (MICE)"]:::intice ~~~ p3b["ice_in (CICE)"]:::ufsice
   end
   subgraph RUN["Run · monthly chain"]
     direction LR
-    r1["month 1"]:::schism -->|hotstart| r2["month 2"]:::schism -->|hotstart| r3["… month N"]:::schism
+    r1["month 1"]:::coho -->|hotstart| r2["month 2"]:::coho -->|hotstart| r3["… month N"]:::coho
   end
   subgraph POST["Postprocess"]
-    direction LR
-    o1["field GIFs · tide gauges · buoys · satellite SST · Argo"]:::schism
-    o2["wave skill · altimetry (WWM, WW3)"]:::wave
-    o3["ice concentration vs NSIDC (MICE, CICE)"]:::ice
+    direction TB
+    o1["field GIFs · tide gauges · buoys · satellite SST · Argo"]:::schism ~~~ o2["wave skill · altimetry (WWM, WW3)"]:::wave ~~~ o3["ice concentration vs NSIDC (MICE, CICE)"]:::ice
   end
   IN --> BUILD --> SETUP --> PRE --> RUN --> POST
-  classDef shared fill:#0E2F57,stroke:#6FA3DB,color:#E9F5FB
-  classDef user fill:#FFFFFF,stroke:#0B2545,stroke-dasharray:4 3,color:#071A31
-  classDef schism fill:#3B88C4,stroke:#0B2545,color:#FFFFFF
+  classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,color:#071A31
+  classDef coho fill:transparent,stroke:#071A31,stroke-width:2px
+  classDef schism fill:#1F5FA8,stroke:#071A31,color:#FFFFFF
   classDef wave fill:#9BE3E8,stroke:#0E2F57,color:#071A31
   classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
   classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:3px,color:#071A31
   classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
   classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef ufsshared fill:#0E2F57,stroke:#F28B6E,stroke-width:3px,color:#E9F5FB
-  classDef ufsschism fill:#3B88C4,stroke:#F28B6E,stroke-width:3px,color:#FFFFFF
+  classDef ufs fill:transparent,stroke:#F28B6E,stroke-width:3px
+  classDef ufsschism fill:#1F5FA8,stroke:#F28B6E,stroke-width:3px,color:#FFFFFF
   classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:3px,color:#071A31
   classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,color:#071A31
   classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
-  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
-  style IN fill:transparent,stroke:#6FA3DB
-  style BUILD fill:transparent,stroke:#6FA3DB
-  style SETUP fill:transparent,stroke:#6FA3DB
-  style PRE fill:transparent,stroke:#6FA3DB
-  style RUN fill:transparent,stroke:#6FA3DB
-  style POST fill:transparent,stroke:#6FA3DB
+  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3
+  style IN fill:transparent,stroke:#071A31
+  style BUILD fill:transparent,stroke:#071A31
+  style SETUP fill:transparent,stroke:#071A31
+  style PRE fill:transparent,stroke:#071A31
+  style RUN fill:transparent,stroke:#071A31
+  style POST fill:transparent,stroke:#071A31
 ```
 
 | Phase | Command | Main steps |
