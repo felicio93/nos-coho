@@ -36,8 +36,8 @@ flowchart TB
   classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
   classDef coho fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
   classDef schism fill:#1F5FA8,stroke:#071A31,stroke-width:2px,color:#071A31
-  classDef wave fill:#9BE3E8,stroke:#0E2F57,stroke-width:2px,color:#071A31
-  classDef ice fill:#E9F5FB,stroke:#6FA3DB,stroke-width:2px,color:#071A31
+  classDef wave fill:#9BE3E8,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef ice fill:#E9F5FB,stroke:#071A31,stroke-width:2px,color:#071A31
   classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:2px,color:#071A31
   classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:2px,color:#071A31
   classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:2px,color:#071A31
@@ -46,7 +46,7 @@ flowchart TB
   classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:2px,color:#071A31
   classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:2px,color:#071A31
   classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-dasharray:6 4,stroke-width:2px,color:#071A31
-  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
+  classDef tool fill:transparent,stroke:#071A31,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
   style SA fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
   style UFS fill:transparent,stroke:#F28B6E,stroke-width:2px,color:#071A31
 ```
@@ -103,8 +103,8 @@ flowchart TB
   classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
   classDef coho fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
   classDef schism fill:#1F5FA8,stroke:#071A31,stroke-width:2px,color:#071A31
-  classDef wave fill:#9BE3E8,stroke:#0E2F57,stroke-width:2px,color:#071A31
-  classDef ice fill:#E9F5FB,stroke:#6FA3DB,stroke-width:2px,color:#071A31
+  classDef wave fill:#9BE3E8,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef ice fill:#E9F5FB,stroke:#071A31,stroke-width:2px,color:#071A31
   classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:2px,color:#071A31
   classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:2px,color:#071A31
   classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:2px,color:#071A31
@@ -113,7 +113,7 @@ flowchart TB
   classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:2px,color:#071A31
   classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:2px,color:#071A31
   classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-dasharray:6 4,stroke-width:2px,color:#071A31
-  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
+  classDef tool fill:transparent,stroke:#071A31,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
   style IN fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
   style BUILD fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
   style SETUP fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
