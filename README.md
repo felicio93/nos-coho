@@ -53,7 +53,7 @@ flowchart TB
   classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
   classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
   style SA fill:transparent,stroke:#071A31,stroke-width:2px
-  style UFS fill:#0E2F57,stroke:#F28B6E,stroke-width:2px,color:#E9F5FB
+  style UFS fill:transparent,stroke:#F28B6E,stroke-width:2px
 ```
 
 Colours follow the logo: **blue** SCHISM, **aqua** waves (WWM, WW3), **white** sea ice
