@@ -3,8 +3,9 @@ models/ufs_schism_ww3/preprocess/gen_ww3_mesh.py
 ================================================
 Make the mesh-dependent WW3 files from the SCHISM mesh (once per project).
 
-  fix/hgrid.ll -> fix/mesh.msh          gmsh 2.0, same node and element
-                                        numbering as the hgrid
+  fix/hgrid.ll -> fix/mesh.msh          gmsh 2.0, same node numbering as
+                                        the hgrid; triangles in hgrid order,
+                                        each quad split into two triangles
   mesh.msh + ww3_grid.nml -> ww3_grid   fix/mod_def.ww3, fix/ST4TABUHF2.bin and
                                         scrip.nc (node-centred cells)
   scrip.nc -> ESMF_Scrip2Unstruct       fix/ww3_ESMFmesh.nc
@@ -14,6 +15,14 @@ order, and the UFS WW3 cap takes element i of ww3_ESMFmesh.nc to be WW3 node
 i.  The SCHISM cap numbers its nodes as in hgrid.gr3.  The three files must
 therefore keep the hgrid order.  WW3 silently drops nodes that no triangle
 uses and renumbers the rest, so a mesh with such nodes is refused.
+
+Quads: WW3 reads triangles only. The coupling is node-based (elements never
+enter it), so each SCHISM quad becomes two triangles in mesh.msh, split along
+its shorter diagonal (lengths in metres-like units: dlon * cos(lat), dlat), both
+counter-clockwise like the quad; SCHISM keeps its quads. The triangles of
+mesh.msh are also checked in single precision, as WW3 stores the node
+coordinates: a triangle whose area is not positive in 4-byte reals makes
+ww3_grid abort ("AREA SMALLER ZERO IN PDLIB").
 
 Files already in fix/ are kept (and checked), never overwritten: a project may
 bring its own mesh.msh or the whole set.  Missing ones are made:
@@ -54,35 +63,77 @@ def _read_header(f, path):
     return ne, np_
 
 
+def split_quad(q, lon, lat):
+    """The two counter-clockwise triangles of quad q = (n1, n2, n3, n4)
+    (1-based node ids, counter-clockwise), split along the shorter diagonal.
+    lon/lat are indexable by node id."""
+    import math
+    n1, n2, n3, n4 = q
+
+    def dist2(a, b):
+        dx = (lon[a] - lon[b] + 180.0) % 360.0 - 180.0
+        dx *= math.cos(math.radians(0.5 * (lat[a] + lat[b])))
+        dy = lat[a] - lat[b]
+        return dx * dx + dy * dy
+
+    if dist2(n1, n3) <= dist2(n2, n4):
+        return [(n1, n2, n3), (n1, n3, n4)]
+    return [(n1, n2, n4), (n2, n3, n4)]
+
+
+def _element_triangles(p, hgrid, i, lon, lat):
+    """The triangle(s) of hgrid element line p (element i)."""
+    if int(p[0]) != i:
+        sys.exit(f"ERROR: {hgrid}: element {i} has id {p[0]}")
+    n = int(p[1])
+    if n == 3:
+        return [tuple(int(v) for v in p[2:5])]
+    if n == 4:
+        return split_quad(tuple(int(v) for v in p[2:6]), lon, lat)
+    sys.exit(f"ERROR: {hgrid}: element {i} has {n} nodes")
+
+
 def hgrid_to_msh(hgrid: Path, msh: Path):
-    """Write the gmsh 2.0 version of an hgrid (triangles only).
+    """Write the gmsh 2.0 version of an hgrid, triangles only.
 
     Same layout as the file used for the validated M14 run: nodes
     `id  lon  lat  depth`, elements `id  2  3  0  id  0  n1  n2  n3`, no
     boundary elements, no newline after $EndElements.  Depth stays positive
-    down (ww3_grid.nml has UNST%SF = -1).  Returns (np, ne).
+    down (ww3_grid.nml has UNST%SF = -1).  Quads are split in two triangles
+    (split_quad).  Returns (np, triangles written, quads split).
     """
-    with open(hgrid) as f, open(msh, "w") as out:
+    with open(hgrid) as f:
         ne, np_ = _read_header(f, hgrid)
-        out.write(f"$MeshFormat\n2 0 8\n$EndMeshFormat\n$Nodes\n{np_}\n")
+        lon, lat = [0.0] * (np_ + 1), [0.0] * (np_ + 1)
+        node_lines = []
         for i in range(1, np_ + 1):
             p = f.readline().split()
             if int(p[0]) != i:
                 sys.exit(f"ERROR: {hgrid}: node {i} has id {p[0]} "
                          f"(ids must be 1..np in order)")
-            out.write(f"{i}  {float(p[1]):.10f}  {float(p[2]):.10f}  "
-                      f"{float(p[3]):.10f}\n")
-        out.write(f"$EndNodes\n$Elements\n{ne}\n")
+            lon[i], lat[i] = float(p[1]), float(p[2])
+            node_lines.append(f"{i}  {lon[i]:.10f}  {lat[i]:.10f}  "
+                              f"{float(p[3]):.10f}\n")
+        tris, nquad = [], 0
         for i in range(1, ne + 1):
-            p = f.readline().split()
-            if int(p[0]) != i:
-                sys.exit(f"ERROR: {hgrid}: element {i} has id {p[0]}")
-            if int(p[1]) != 3:
-                sys.exit(f"ERROR: {hgrid}: element {i} has {p[1]} nodes; "
-                         f"WW3 reads triangles only")
-            out.write(f"{i}  2  3  0  {i}  0  {p[2]}  {p[3]}  {p[4]}\n")
+            t = _element_triangles(f.readline().split(), hgrid, i, lon, lat)
+            nquad += len(t) == 2
+            tris.extend(t)
+    with open(msh, "w") as out:
+        out.write(f"$MeshFormat\n2 0 8\n$EndMeshFormat\n$Nodes\n{np_}\n")
+        out.writelines(node_lines)
+        out.write(f"$EndNodes\n$Elements\n{len(tris)}\n")
+        out.writelines(f"{k}  2  3  0  {k}  0  {a}  {b}  {c}\n"
+                       for k, (a, b, c) in enumerate(tris, start=1))
         out.write("$EndElements")
-    return np_, ne
+    return np_, len(tris), nquad
+
+
+def _area32(tris, x, y):
+    """Twice the signed areas of triangles (n, 3) of 1-based node ids in
+    4-byte reals (as WW3 holds the node coordinates); > 0 counter-clockwise."""
+    a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+    return (x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a])
 
 
 def check_msh(hgrid: Path, msh: Path) -> list:
@@ -99,9 +150,12 @@ def check_msh(hgrid: Path, msh: Path) -> list:
         n_msh = int(m.readline())
         if n_msh != np_:
             return [f"{msh} has {n_msh} nodes, the hgrid {np_}"]
+        import numpy as np
+        lon, lat = [0.0] * (np_ + 1), [0.0] * (np_ + 1)
         bad = 0
         for i in range(1, np_ + 1):
             a, b = g.readline().split(), m.readline().split()
+            lon[i], lat[i] = float(a[1]), float(a[2])
             if (int(a[0]) != i or int(b[0]) != i
                     or any(abs(float(a[k]) - float(b[k])) > TOL
                            for k in (1, 2, 3))):
@@ -111,26 +165,48 @@ def check_msh(hgrid: Path, msh: Path) -> list:
         if bad:
             errs.append(f"{bad} node(s) differ between {hgrid.name} and "
                         f"{msh.name}")
+        lon32 = np.asarray(lon, dtype=np.float32)
+        lat32 = np.asarray(lat, dtype=np.float32)
         if m.readline().strip() != "$EndNodes" or \
                 m.readline().strip() != "$Elements":
             return errs + [f"{msh}: bad $EndNodes/$Elements"]
-        if int(m.readline()) != ne:
-            return errs + [f"{msh} has a different number of elements than "
-                           f"the hgrid ({ne})"]
+        n_tri = int(m.readline())
         used = bytearray(np_ + 1)
-        bad = 0
+        bad = k = 0
+        tris, src = [], []
         for i in range(1, ne + 1):
-            a, b = g.readline().split(), m.readline().split()
-            tri = [int(v) for v in a[2:5]]
-            if (len(b) != 9 or int(b[1]) != 2 or int(a[1]) != 3
-                    or [int(v) for v in b[6:9]] != tri):
-                bad += 1
-                if bad <= 3:
-                    errs.append(f"element {i}: hgrid {a} vs msh {b}")
-            for v in tri:
-                used[v] = 1
+            a = g.readline().split()
+            for tri in _element_triangles(a, hgrid, i, lon, lat):
+                k += 1
+                if k > n_tri:
+                    return errs + [f"{msh} has {n_tri} triangles, fewer than "
+                                   f"the hgrid's triangles and split quads"]
+                b = m.readline().split()
+                if (len(b) != 9 or int(b[1]) != 2
+                        or tuple(int(v) for v in b[6:9]) != tri):
+                    bad += 1
+                    if bad <= 3:
+                        errs.append(f"element {i}: hgrid {a} -> {tri} vs "
+                                    f"msh {b}")
+                tris.append(tri)
+                src.append(i)
+                for v in tri:
+                    used[v] = 1
+        if k != n_tri:
+            errs.append(f"{msh} has {n_tri} triangles, the hgrid gives {k}")
         if bad:
-            errs.append(f"{bad} element(s) differ (or are not triangles)")
+            errs.append(f"{bad} triangle(s) differ from the hgrid (quads are "
+                        f"split along the shorter diagonal)")
+        area = _area32(np.asarray(tris, dtype=np.int64), lon32, lat32)
+        bad_t = np.flatnonzero(area <= 0.0)
+        degen = int(bad_t.size)
+        for t in bad_t[:3]:
+            errs.append(f"msh triangle {t + 1} {tris[t]} (hgrid element "
+                        f"{src[t]}) has no positive area in single precision")
+        if degen:
+            errs.append(f"{degen} triangle(s) collapse in single precision: "
+                        f"ww3_grid would abort with AREA SMALLER ZERO IN "
+                        f"PDLIB; move the nodes apart in the mesh")
         orphans = np_ - sum(used[1:])
         if orphans:
             errs.append(f"{orphans} node(s) are in no triangle: WW3 would "
@@ -222,8 +298,10 @@ def run_gen_ww3_mesh(cfg: dict, config_dir: Path):
                 "they cannot be checked against the mesh. Add the mesh.msh "
                 "they were made from, or remove them to make all again.")
         print("  fix/mesh.msh not found: converting hgrid.ll ...")
-        np_, ne = hgrid_to_msh(fix / "hgrid.ll", msh)
-        print(f"  Wrote {msh}  (nodes={np_}, elements={ne})")
+        np_, ntri, nquad = hgrid_to_msh(fix / "hgrid.ll", msh)
+        print(f"  Wrote {msh}  (nodes={np_}, triangles={ntri}"
+              + (f", of which {2 * nquad} from {nquad} split quads)"
+                 if nquad else ")"))
     else:
         print("  fix/mesh.msh exists: kept.")
     errs = check_msh(fix / "hgrid.ll", msh)
@@ -232,8 +310,9 @@ def run_gen_ww3_mesh(cfg: dict, config_dir: Path):
         for e in errs:
             print(f"    - {e}")
         sys.exit(1)
-    print("  mesh.msh matches hgrid.ll (same numbering, triangles only, "
-          "every node used).")
+    print("  mesh.msh matches hgrid.ll (same node numbering, triangles with "
+          "quads split, every node used, no triangle collapses in single "
+          "precision).")
 
     if all(present.values()):
         errs = check_esmf_mesh(fix / "ww3_ESMFmesh.nc", msh)

@@ -1114,11 +1114,15 @@ coho --run --phase setup --only gen_ww3_mesh --config $CFG
   running the step again. Also check the mesh for elements that collapse in
   single precision (WW3 aborts with `AREA SMALLER ZERO IN PDLIB`).
 
-  `mesh.msh` is written with the hgrid's node and element numbering. WW3
-  numbers its nodes in file order and the UFS cap takes element *i* of
-  `ww3_ESMFmesh.nc` as WW3 node *i*, so the three files must keep the SCHISM
-  order; the step refuses a mesh with nodes that no triangle uses and checks
-  the ESMF mesh against `mesh.msh`. Files that already exist are kept.
+  `mesh.msh` is written with the hgrid's node numbering. WW3 numbers its
+  nodes in file order and the UFS cap takes element *i* of `ww3_ESMFmesh.nc`
+  as WW3 node *i*, so the three files must keep the SCHISM order; the step
+  refuses a mesh with nodes that no triangle uses and checks the ESMF mesh
+  against `mesh.msh`. WW3 reads triangles only: each quad of the hgrid
+  becomes two triangles (shorter diagonal) in `mesh.msh`, while SCHISM keeps
+  its quads; the coupling is node-based, so this changes nothing in it. A
+  triangle that collapses in single precision (WW3's node coordinates) is
+  refused. Files that already exist are kept.
 - Extra preprocessing steps (after `gen_param`):
 
 ```bash
