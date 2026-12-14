@@ -396,15 +396,11 @@ Model-specific settings:
 
 - **M15 (CICE)**: in `M15/config/modelsetup.yaml`, block `cice_grid:`, set
   `resolution_km: 2.0` (our runs used a 2 km CICE grid).
-- **M14 (WW3)**: before the setup phase makes the WW3 files, set the
-  shallow-water wave settings in `M14/fix/namelists.nml` (see
-  [section 7](#7-what-we-learned-on-gaea), "WW3 crash in shallow water"):
-
-  ```bash
-  sed -i 's/IMPSOURCE = T/IMPSOURCE = F/; s/FMICHE = 1.600/FMICHE = 0.800/' $R/M14/fix/namelists.nml
-  grep -nE "IMPSOURCE|FMICHE" $R/M14/fix/namelists.nml
-  ```
-  These are read only when `mod_def.ww3` is made, so set them first.
+- **M14 (WW3)**: nothing extra. The template's `fix/namelists.nml` already
+  has the shallow-water settings that fixed our February crash
+  (`IMPSOURCE = F`, `FMICHE = 0.800`; [section 7](#7-what-we-learned-on-gaea)).
+  They are stored in `mod_def.ww3` when the setup phase makes it, so change
+  them, if ever, before the setup phase.
 - **M12 and M15 (ice)**: nothing extra. The setup step `gen_ice_mask`
   writes `fix/ice_mask.gr3` (no ice on land and intertidal nodes) and both
   ice models use it. Look at `fix/ice_mask.png` after the setup phase.
@@ -491,7 +487,7 @@ are fixed in coho or in the templates unless noted.
 | CICE restart write fails (`enddef`) | 2 km restart above 2 GB in CDF1 | `restart_format = 'cdf2'` (template) |
 | Month N+1 fails reading its hotstart (`nc sicen_a`, `qsnon_3`, `nc time1`) | a coho restart during a combine job deleted the per-core files the combine was reading, leaving a truncated hotstart | the monitor now waits for a running combine and checks the combined file before deleting anything (`utils/refresh_monitors.py` updates the monitors of a running project) |
 | CICE (and MICE) abort in `step_therm1`: energy conservation error, fresh ice (salinity ~0) | the mesh includes land and intertidal flats; ice formed there from the salinity of dry nodes | `gen_ice_mask`: no ice where depth < tidal amplitude sum + 0.5 m (user guide, "Ice mask") |
-| WW3 segfault in `w3sin4` after a storm; wave heights larger than the water depth at shallow nodes | WW3's implicit source integration (`IMPSOURCE = T`) skips the depth limiter, and breaking alone does not hold the energy | `IMPSOURCE = F`, `FMICHE = 0.8` in `namelists.nml`, then remake `mod_def.ww3` (section 5b) |
+| WW3 segfault in `w3sin4` after a storm; wave heights larger than the water depth at shallow nodes | WW3's implicit source integration (`IMPSOURCE = T`) skips the depth limiter, and breaking alone does not hold the energy | `IMPSOURCE = F`, `FMICHE = 0.8` in `namelists.nml` (template default now); in an older project change them and remake `mod_def.ww3` |
 | ~600 GB of `PET*.ESMF_LogFile` per month (UFS+CICE) | `Si_hi` missing from the field dictionary: one error at start makes ESMF log everything | `Si_hi` added to `fd_ufs.yaml` (template). The run reads each month's copy `I1x/I1x_<month>/fd_ufs.yaml` |
 | A rebuilt executable is not used | `setup_run` copies the executable into each run folder once | copy the new `bin/` executable into the run folders of months not yet run |
 

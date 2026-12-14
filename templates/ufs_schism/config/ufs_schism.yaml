@@ -125,6 +125,10 @@ dt_atmos: 720
 # intervals), so coupling_dt=3600 is physically correct for this workflow.
 coupling_dt: 3600
 
+# Mediator PIO rearranger (BOX | SUBSET). BOX by default: SUBSET (CMEPS'
+# default) crashed in Cray MPICH while the mediator wrote its restart (Gaea).
+med_pio_rearranger: "BOX"
+
 # =============================================================================
 # UFS model coupling configuration
 # =============================================================================

@@ -1103,11 +1103,12 @@ coho --new-project --model ufs_schism_ww3 --id 01 --dir $SWF_PROJ   # reference 
 coho --run --phase setup --only gen_ww3_mesh --config $CFG
 ```
 
-  On a mesh with very shallow coastal nodes (clipped to 0 m or a few metres),
-  set `IMPSOURCE = F` and `FMICHE = 0.800` in `fix/namelists.nml` **before**
-  this step: with the template's implicit source terms WW3 never applies its
-  depth limiter, and in a storm Hs grew above the water depth until WW3
-  crashed (user guide, Known limitations, "WW3 in very shallow water").
+  The template's `fix/namelists.nml` has `IMPSOURCE = F` and
+  `FMICHE = 0.800`: with implicit source terms (`T`, the older setting) WW3
+  never applies its depth limiter, and in a storm Hs grew above the water
+  depth at very shallow nodes until WW3 crashed (user guide, Known
+  limitations, "WW3 in very shallow water"). A project made from an older
+  template needs both changed before this step.
   `ww3_grid` stores these settings in `mod_def.ww3`; changing them later
   means moving `mod_def.ww3`, `ST4TABUHF2.bin` and `ww3_ESMFmesh.nc` aside and
   running the step again. Also check the mesh for elements that collapse in

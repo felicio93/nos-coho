@@ -1300,15 +1300,15 @@ Found while running (Nov 2026):
   need the ice mask on meshes with land or intertidal nodes
   ([Ice mask](#ice-mask)).
 - **WW3 in very shallow water.** With the PDLIB implicit scheme and
-  implicit source terms (`IMPSOURCE = T` in `namelists.nml`, the UFS
-  template's setting), WW3's source routine returns before the Miche-style
+  implicit source terms (`IMPSOURCE = T` in `namelists.nml`, the template's
+  setting until Dec 2026), WW3's source routine returns before the Miche-style
   depth limiter (`MLIM`), and depth-induced breaking alone did not hold the
   energy of large swell running onto very shallow nodes: on the Alaska mesh
   (coast clipped to 0 m, a western area clipped to 3 m) Hs grew to 1.5 x the
   water depth over hours of a February 2025 storm until WW3 crashed in
   `w3sin4` (segmentation fault). `IMPSOURCE = F` (explicit source terms) with
   `FMICHE = 0.8` (Hs at most 0.8 x depth) kept Hs/depth at 0.33 in the same
-  storm at no measurable cost. `&UNST` and `&MISC` are read by `ww3_grid` and
+  storm at no measurable cost; the `ufs_schism_ww3` template now has both. `&UNST` and `&MISC` are read by `ww3_grid` and
   stored in `mod_def.ww3`: after changing them, move `fix/mod_def.ww3`,
   `ST4TABUHF2.bin` and `ww3_ESMFmesh.nc` aside and re-run `gen_ww3_mesh`.
 - **Settings changed after preprocessing.** A run reads some files from its
@@ -1318,8 +1318,6 @@ Found while running (Nov 2026):
   `ls -l R{ID}_<group>/` shows which. An executable is copied into the run
   folder by `setup_run`: after a rebuild, copy the new one into the run
   folders of groups not yet run.
-- **Templates.** `templates/schism_wwm/fix/param.nml` still has `ibdef`
-  (SCHISM master needs `nbdef`; an unread name aborts the namelist read).
 
 ---
 

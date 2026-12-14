@@ -131,6 +131,10 @@ dt_atmos: 720
 # multiple of ice_dt and of the SCHISM dt.
 coupling_dt: 300
 
+# Mediator PIO rearranger (BOX | SUBSET). BOX by default: SUBSET (CMEPS'
+# default) crashed in Cray MPICH while the mediator wrote its restart (Gaea).
+med_pio_rearranger: "BOX"
+
 # =============================================================================
 # UFS model coupling configuration
 # =============================================================================
