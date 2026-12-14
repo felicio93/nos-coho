@@ -45,19 +45,19 @@ flowchart TB
   classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
   classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:3px,color:#071A31
   classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef intwaveice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
+  classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:3px,color:#071A31
   classDef ufsshared fill:#0E2F57,stroke:#F28B6E,stroke-width:3px,color:#E9F5FB
   classDef ufsschism fill:#3B88C4,stroke:#F28B6E,stroke-width:3px,color:#FFFFFF
   classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:3px,color:#071A31
   classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef planned fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
+  classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
   classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
   style SA fill:transparent,stroke:#071A31,stroke-width:2px
   style UFS fill:#0E2F57,stroke:#F28B6E,stroke-width:2px,color:#E9F5FB
 ```
 
 Colours follow the logo: **blue** SCHISM, **aqua** waves (WWM, WW3), **white** sea ice
-(MICE, CICE), **navy** parts all models share. Outlines show the coupling: **black**
+(MICE, CICE), **gray** waves and ice together, **navy** parts all models share. Outlines show the coupling: **black**
 inside SCHISM, **orange** (the logo's baitfish) through the UFS-Coastal mediator.
 A dashed border marks a model in progress here, and the files you provide in the
 workflow below.
@@ -125,12 +125,12 @@ flowchart TB
   classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
   classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:3px,color:#071A31
   classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef intwaveice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
+  classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:3px,color:#071A31
   classDef ufsshared fill:#0E2F57,stroke:#F28B6E,stroke-width:3px,color:#E9F5FB
   classDef ufsschism fill:#3B88C4,stroke:#F28B6E,stroke-width:3px,color:#FFFFFF
   classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:3px,color:#071A31
   classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef planned fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
+  classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
   classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
   style IN fill:transparent,stroke:#6FA3DB
   style BUILD fill:transparent,stroke:#6FA3DB
