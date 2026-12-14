@@ -33,20 +33,20 @@ flowchart TB
   m0 -.-> mv
   mv -.-> SA
   mv -.-> UFS
-  classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,color:#071A31
+  classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
   classDef coho fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
-  classDef schism fill:#1F5FA8,stroke:#071A31,color:#071A31
-  classDef wave fill:#9BE3E8,stroke:#0E2F57,color:#071A31
-  classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
-  classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef ufs fill:transparent,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef ufsschism fill:#1F5FA8,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
-  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#071A31
+  classDef schism fill:#1F5FA8,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef wave fill:#9BE3E8,stroke:#0E2F57,stroke-width:2px,color:#071A31
+  classDef ice fill:#E9F5FB,stroke:#6FA3DB,stroke-width:2px,color:#071A31
+  classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef ufs fill:transparent,stroke:#F28B6E,stroke-width:2px,color:#071A31
+  classDef ufsschism fill:#1F5FA8,stroke:#F28B6E,stroke-width:2px,color:#071A31
+  classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:2px,color:#071A31
+  classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:2px,color:#071A31
+  classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-dasharray:6 4,stroke-width:2px,color:#071A31
+  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
   style SA fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
   style UFS fill:transparent,stroke:#F28B6E,stroke-width:2px,color:#071A31
 ```
@@ -100,26 +100,26 @@ flowchart TB
     o1["field GIFs · tide gauges · buoys · satellite SST · Argo"]:::schism ~~~ o2["wave skill · altimetry (WWM, WW3)"]:::wave ~~~ o3["ice concentration vs NSIDC (MICE, CICE)"]:::ice
   end
   IN --> BUILD --> SETUP --> PRE --> RUN --> POST
-  classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,color:#071A31
+  classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
   classDef coho fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
-  classDef schism fill:#1F5FA8,stroke:#071A31,color:#071A31
-  classDef wave fill:#9BE3E8,stroke:#0E2F57,color:#071A31
-  classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
-  classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:3px,color:#071A31
-  classDef ufs fill:transparent,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef ufsschism fill:#1F5FA8,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,color:#071A31
-  classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
-  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#071A31
-  style IN fill:transparent,stroke:#071A31,color:#071A31
-  style BUILD fill:transparent,stroke:#071A31,color:#071A31
-  style SETUP fill:transparent,stroke:#071A31,color:#071A31
-  style PRE fill:transparent,stroke:#071A31,color:#071A31
-  style RUN fill:transparent,stroke:#071A31,color:#071A31
-  style POST fill:transparent,stroke:#071A31,color:#071A31
+  classDef schism fill:#1F5FA8,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef wave fill:#9BE3E8,stroke:#0E2F57,stroke-width:2px,color:#071A31
+  classDef ice fill:#E9F5FB,stroke:#6FA3DB,stroke-width:2px,color:#071A31
+  classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef intwaveice fill:#A7B4C2,stroke:#071A31,stroke-width:2px,color:#071A31
+  classDef ufs fill:transparent,stroke:#F28B6E,stroke-width:2px,color:#071A31
+  classDef ufsschism fill:#1F5FA8,stroke:#F28B6E,stroke-width:2px,color:#071A31
+  classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:2px,color:#071A31
+  classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:2px,color:#071A31
+  classDef planned fill:#A7B4C2,stroke:#F28B6E,stroke-dasharray:6 4,stroke-width:2px,color:#071A31
+  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
+  style IN fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
+  style BUILD fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
+  style SETUP fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
+  style PRE fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
+  style RUN fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
+  style POST fill:transparent,stroke:#071A31,stroke-width:2px,color:#071A31
 ```
 
 | Phase | Command | Main steps |
