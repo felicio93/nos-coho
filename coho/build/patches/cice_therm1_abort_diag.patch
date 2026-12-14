@@ -1,0 +1,94 @@
+diff --git a/cicecore/cicedyn/general/ice_step_mod.F90 b/cicecore/cicedyn/general/ice_step_mod.F90
+index b7aff07..8a2c580 100644
+--- a/cicecore/cicedyn/general/ice_step_mod.F90
++++ b/cicecore/cicedyn/general/ice_step_mod.F90
+@@ -230,7 +230,8 @@ subroutine step_therm1 (dt, iblk)
+           fswsfcn, fswintn, Sswabsn, Iswabsn, meltsliqn, meltsliq, &
+           fswthrun, fswthrun_vdr, fswthrun_vdf, fswthrun_idr, fswthrun_idf, &
+           fswthrun_uvrdr, fswthrun_uvrdf, fswthrun_pardr, fswthrun_pardf
+-      use ice_calendar, only: yday
++      use ice_calendar, only: yday, istep1
++      use ice_communicate, only: my_task
+       use ice_domain_size, only: ncat, nilyr, nslyr, n_iso, n_aero, nfsd
+       use ice_flux, only: frzmlt, sst, Tf, strocnxT_iavg, strocnyT_iavg, rsiden, fbot, Tbot, Tsnice, &
+           meltsn, melttn, meltbn, congeln, snoicen, uatmT, vatmT, wlat, &
+@@ -248,7 +249,7 @@ subroutine step_therm1 (dt, iblk)
+           dpnd_dlid, dpnd_flushn, dpnd_exponn, dpnd_freebdn, dpnd_initialn, dpnd_dlidn
+       use ice_flux_bgc, only: dsnown, faero_atm, faero_ocn, fiso_atm, fiso_ocn, &
+           Qa_iso, Qref_iso, fiso_evap, HDO_ocn, H2_16O_ocn, H2_18O_ocn
+-      use ice_grid, only: lmask_n, lmask_s, tmask, opmask
++      use ice_grid, only: lmask_n, lmask_s, tmask, opmask, TLON, TLAT
+       use ice_state, only: aice, aicen, aicen_init, vicen_init, &
+           vice, vicen, vsno, vsnon, trcrn, vsnon_init
+ #ifdef CICE_IN_NEMO
+@@ -301,6 +302,15 @@ subroutine step_therm1 (dt, iblk)
+       type (block) :: &
+          this_block         ! block information for current block
+ 
++      ! diagnostics of a column whose thermodynamics aborts (coho patch
++      ! cice_therm1_abort_diag): its state before icepack_step_therm1
++      real (kind=dbl_kind), dimension(ncat) :: &
++         dbg_aicen, dbg_vicen, dbg_vsnon, dbg_Tsfc
++      real (kind=dbl_kind), dimension(nilyr,ncat) :: &
++         dbg_sin, dbg_qin
++      real (kind=dbl_kind), dimension(nslyr,ncat) :: &
++         dbg_qsn
++
+       character(len=*), parameter :: subname = '(step_therm1)'
+ 
+       call icepack_query_parameters(puny_out=puny)
+@@ -398,6 +408,13 @@ subroutine step_therm1 (dt, iblk)
+ 
+          if (tmask(i,j,iblk) .or. opmask(i,j,iblk)) then
+ 
++         dbg_aicen = aicen(i,j,:,iblk)
++         dbg_vicen = vicen(i,j,:,iblk)
++         dbg_vsnon = vsnon(i,j,:,iblk)
++         dbg_Tsfc  = trcrn(i,j,nt_Tsfc,:,iblk)
++         dbg_sin   = trcrn(i,j,nt_sice:nt_sice+nilyr-1,:,iblk)
++         dbg_qin   = trcrn(i,j,nt_qice:nt_qice+nilyr-1,:,iblk)
++         dbg_qsn   = trcrn(i,j,nt_qsno:nt_qsno+nslyr-1,:,iblk)
+          call icepack_step_therm1(dt=dt,                       &
+                       aicen_init   = aicen_init  (i,j,:,iblk), &
+                       vicen_init   = vicen_init  (i,j,:,iblk), &
+@@ -567,6 +584,40 @@ subroutine step_therm1 (dt, iblk)
+                       dpnd_dlidn   = dpnd_dlidn  (i,j,:,iblk), &
+                       yday=yday, prescribed_ice=prescribed_ice)
+ 
++         if (icepack_warnings_aborted()) then
++            write(nu_diag,*) 'STEP_THERM1 ABORT: istep1, my_task, iblk, i, j =', &
++               istep1, my_task, iblk, i, j
++            write(nu_diag,*) 'STEP_THERM1 ABORT: TLON, TLAT (deg) =', &
++               TLON(i,j,iblk)*57.29577951308232_dbl_kind, &
++               TLAT(i,j,iblk)*57.29577951308232_dbl_kind
++            write(nu_diag,*) 'STEP_THERM1 ABORT: before aicen =', dbg_aicen
++            write(nu_diag,*) 'STEP_THERM1 ABORT: before vicen =', dbg_vicen
++            write(nu_diag,*) 'STEP_THERM1 ABORT: before vsnon =', dbg_vsnon
++            write(nu_diag,*) 'STEP_THERM1 ABORT: before Tsfc  =', dbg_Tsfc
++            write(nu_diag,*) 'STEP_THERM1 ABORT: before zSin  =', dbg_sin
++            write(nu_diag,*) 'STEP_THERM1 ABORT: before zqin  =', dbg_qin
++            write(nu_diag,*) 'STEP_THERM1 ABORT: before zqsn  =', dbg_qsn
++            write(nu_diag,*) 'STEP_THERM1 ABORT: Tair potT Qa rhoa zlvl zlvs =', &
++               Tair(i,j,iblk), potT(i,j,iblk), Qa(i,j,iblk), rhoa(i,j,iblk), &
++               zlvl(i,j,iblk), zlvs(i,j,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: uatm vatm wind =', &
++               uatmT(i,j,iblk), vatmT(i,j,iblk), wind(i,j,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: flw frain fsnow =', &
++               flw(i,j,iblk), frain(i,j,iblk), fsnow(i,j,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: sst sss Tf frzmlt =', &
++               sst(i,j,iblk), sss(i,j,iblk), Tf(i,j,iblk), frzmlt(i,j,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: Cdn_atm Cdn_atm_ratio strairxT strairyT =', &
++               Cdn_atm(i,j,iblk), Cdn_atm_ratio(i,j,iblk), strairxT(i,j,iblk), strairyT(i,j,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: after fswsfcn =', fswsfcn(i,j,:,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: after fsurfn  =', fsurfn(i,j,:,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: after fsensn  =', fsensn(i,j,:,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: after flatn   =', flatn(i,j,:,iblk)
++            write(nu_diag,*) 'STEP_THERM1 ABORT: after Tsfc    =', trcrn(i,j,nt_Tsfc,:,iblk)
++            call icepack_warnings_flush(nu_diag)
++            call abort_ice(error_message=subname//' column above (STEP_THERM1 ABORT)', &
++               file=__FILE__, line=__LINE__)
++         endif
++
+       !-----------------------------------------------------------------
+       ! handle per-category i2x fields, no merging
+       !-----------------------------------------------------------------
