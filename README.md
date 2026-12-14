@@ -53,8 +53,8 @@ flowchart TB
 
 Colours follow the logo: **blue** SCHISM, **aqua** waves (WWM, WW3), **white** sea ice
 (MICE, CICE), **gray** waves and ice together, transparent boxes are
-coho itself (build, downloads, the run chain). Outlines show the coupling: **black**
-inside SCHISM, **orange** (the logo's baitfish) through the UFS-Coastal mediator.
+coho itself (build, downloads, the run chain). **Orange** outlines (the logo's
+baitfish) mark what goes through the UFS-Coastal mediator; all other outlines are black.
 A dashed border marks a model in progress here, and the files you provide in the
 workflow below.
 
