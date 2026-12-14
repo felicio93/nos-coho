@@ -24,15 +24,15 @@ flowchart TB
   mv["make_variant --model · same mesh and inputs"]:::tool
   subgraph SA["SCHISM with built-in modules"]
     direction LR
-    mw["schism_wwm"]:::wave
-    mi["schism_mice"]:::ice
-    mwi["schism_wwm_mice"]:::waveice
+    mw["schism_wwm"]:::intwave
+    mi["schism_mice"]:::intice
+    mwi["schism_wwm_mice"]:::intwaveice
   end
   subgraph UFS["UFS-Coastal · DATM atmosphere + CMEPS mediator"]
     direction LR
-    u0["ufs_schism"]:::schism
-    uw["ufs_schism_ww3"]:::wave
-    ui["ufs_schism_cice"]:::ice
+    u0["ufs_schism"]:::ufsschism
+    uw["ufs_schism_ww3"]:::ufswave
+    ui["ufs_schism_cice"]:::ufsice
     uwi["ufs_schism_ww3_cice · in progress"]:::planned
   end
   m0 -.-> mv
@@ -43,16 +43,24 @@ flowchart TB
   classDef schism fill:#3B88C4,stroke:#0B2545,color:#FFFFFF
   classDef wave fill:#9BE3E8,stroke:#0E2F57,color:#071A31
   classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
-  classDef waveice fill:#E9F5FB,stroke:#2FB8C4,stroke-width:4px,color:#071A31
-  classDef planned fill:#E9F5FB,stroke:#2FB8C4,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
+  classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:3px,color:#071A31
+  classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
+  classDef intwaveice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
+  classDef ufsshared fill:#0E2F57,stroke:#F28B6E,stroke-width:3px,color:#E9F5FB
+  classDef ufsschism fill:#3B88C4,stroke:#F28B6E,stroke-width:3px,color:#FFFFFF
+  classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:3px,color:#071A31
+  classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,color:#071A31
+  classDef planned fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
   classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
-  style SA fill:transparent,stroke:#6FA3DB
-  style UFS fill:#0E2F57,stroke:#6FA3DB,color:#E9F5FB
+  style SA fill:transparent,stroke:#071A31,stroke-width:2px
+  style UFS fill:#0E2F57,stroke:#F28B6E,stroke-width:2px,color:#E9F5FB
 ```
 
 Colours follow the logo: **blue** SCHISM, **aqua** waves (WWM, WW3), **white** sea ice
-(MICE, CICE), **navy** parts all models share. A dashed border marks a model
-in progress here, and the files you provide in the workflow below.
+(MICE, CICE), **navy** parts all models share. Outlines show the coupling: **black**
+inside SCHISM, **orange** (the logo's baitfish) through the UFS-Coastal mediator.
+A dashed border marks a model in progress here, and the files you provide in the
+workflow below.
 
 | `model_type` | Configuration |
 |---|---|
@@ -84,16 +92,20 @@ flowchart TB
   subgraph SETUP["Setup · once per project"]
     direction LR
     s1["vgrid.in · partition.prop · property files · nudging zone"]:::schism
-    s2["wwmbnd.gr3 (WWM) · mesh.msh, mod_def.ww3 (WW3)"]:::wave
-    s3["ice_mask.gr3 (MICE, CICE) · CICE grid (CICE)"]:::ice
+    s2a["wwmbnd.gr3 (WWM)"]:::intwave
+    s2b["mesh.msh · mod_def.ww3 (WW3)"]:::ufswave
+    s3a["ice_mask.gr3 (MICE, CICE)"]:::ice
+    s3b["CICE grid (CICE)"]:::ufsice
   end
   subgraph PRE["Preprocess · every month"]
     direction LR
     dl["coho downloads HYCOM · ERA5 · GloFAS"]:::shared
     p1["tides · rivers · sflux · hotstart · boundary and nudging files"]:::schism
-    p4["DATM forcing · UFS configuration (UFS)"]:::shared
-    p2["wwminput.nml (WWM) · ww3_shel.nml (WW3)"]:::wave
-    p3["mice.nml, ice in hotstart.nc (MICE) · ice_in (CICE)"]:::ice
+    p4["DATM forcing · UFS configuration"]:::ufsshared
+    p2a["wwminput.nml (WWM)"]:::intwave
+    p2b["ww3_shel.nml (WW3)"]:::ufswave
+    p3a["mice.nml · ice in hotstart.nc (MICE)"]:::intice
+    p3b["ice_in (CICE)"]:::ufsice
   end
   subgraph RUN["Run · monthly chain"]
     direction LR
@@ -111,7 +123,14 @@ flowchart TB
   classDef schism fill:#3B88C4,stroke:#0B2545,color:#FFFFFF
   classDef wave fill:#9BE3E8,stroke:#0E2F57,color:#071A31
   classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
-  classDef waveice fill:#E9F5FB,stroke:#2FB8C4,stroke-width:4px,color:#071A31
+  classDef intwave fill:#9BE3E8,stroke:#071A31,stroke-width:3px,color:#071A31
+  classDef intice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
+  classDef intwaveice fill:#E9F5FB,stroke:#071A31,stroke-width:3px,color:#071A31
+  classDef ufsshared fill:#0E2F57,stroke:#F28B6E,stroke-width:3px,color:#E9F5FB
+  classDef ufsschism fill:#3B88C4,stroke:#F28B6E,stroke-width:3px,color:#FFFFFF
+  classDef ufswave fill:#9BE3E8,stroke:#F28B6E,stroke-width:3px,color:#071A31
+  classDef ufsice fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,color:#071A31
+  classDef planned fill:#E9F5FB,stroke:#F28B6E,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
   classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
   style IN fill:transparent,stroke:#6FA3DB
   style BUILD fill:transparent,stroke:#6FA3DB
