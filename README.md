@@ -11,8 +11,9 @@ project, it builds the executables, makes the mesh-dependent input files,
 downloads and prepares the forcing, runs the simulation month by month with
 automatic restarts, and compares the results with observations.
 
-It was developed for the Alaska / Bering Sea domain (STOFS-3D-AK) and runs
-on NOAA RDHPC **Hercules** and **Gaea C6** (machine profiles in
+It works for any domain: you provide the mesh and the lon/lat box, and the
+model templates are the starting configuration to review. It runs on NOAA
+RDHPC **Hercules** and **Gaea C6** (machine profiles in
 `coho/build/machines/`; `--machine` picks one for a new project).
 
 ## Models
