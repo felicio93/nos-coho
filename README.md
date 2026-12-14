@@ -51,13 +51,6 @@ flowchart TB
   style UFS fill:transparent,stroke:#F28B6E,stroke-width:2px,color:#071A31
 ```
 
-Colours follow the logo: **blue** SCHISM, **aqua** waves (WWM, WW3), **white** sea ice
-(MICE, CICE), **gray** waves and ice together, transparent boxes are
-coho itself (build, downloads, the run chain). **Orange** outlines (the logo's
-baitfish) mark what goes through the UFS-Coastal mediator; all other outlines are black.
-A dashed border marks a model in progress here, and the files you provide in the
-workflow below.
-
 | `model_type` | Configuration |
 |---|---|
 | `schism` | SCHISM 3D, standalone |
