@@ -17,6 +17,43 @@ on NOAA RDHPC **Hercules** and **Gaea C6** (machine profiles in
 
 ## Models
 
+```mermaid
+%%{init: {"markdownAutoWrap": false, "flowchart": {"wrappingWidth": 2000, "htmlLabels": true}}}%%
+flowchart TB
+  m0["SCHISM (2D or 3D)"]:::schism
+  mv["make_variant --model · same mesh and inputs"]:::tool
+  subgraph SA["SCHISM with built-in modules"]
+    direction LR
+    mw["schism_wwm"]:::wave
+    mi["schism_mice"]:::ice
+    mwi["schism_wwm_mice"]:::waveice
+  end
+  subgraph UFS["UFS-Coastal · DATM atmosphere + CMEPS mediator"]
+    direction LR
+    u0["ufs_schism"]:::schism
+    uw["ufs_schism_ww3"]:::wave
+    ui["ufs_schism_cice"]:::ice
+    uwi["ufs_schism_ww3_cice · in progress"]:::planned
+  end
+  m0 -.-> mv
+  mv -.-> SA
+  mv -.-> UFS
+  classDef shared fill:#0E2F57,stroke:#6FA3DB,color:#E9F5FB
+  classDef user fill:#FFFFFF,stroke:#0B2545,stroke-dasharray:4 3,color:#071A31
+  classDef schism fill:#3B88C4,stroke:#0B2545,color:#FFFFFF
+  classDef wave fill:#9BE3E8,stroke:#0E2F57,color:#071A31
+  classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
+  classDef waveice fill:#E9F5FB,stroke:#2FB8C4,stroke-width:4px,color:#071A31
+  classDef planned fill:#E9F5FB,stroke:#2FB8C4,stroke-width:3px,stroke-dasharray:6 4,color:#071A31
+  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
+  style SA fill:transparent,stroke:#6FA3DB
+  style UFS fill:#0E2F57,stroke:#6FA3DB,color:#E9F5FB
+```
+
+Colours follow the logo: **blue** SCHISM, **aqua** waves (WWM, WW3), **white** sea ice
+(MICE, CICE), **navy** parts all models share. A dashed border marks a model
+in progress here, and the files you provide in the workflow below.
+
 | `model_type` | Configuration |
 |---|---|
 | `schism` | SCHISM 3D, standalone |
@@ -27,8 +64,62 @@ on NOAA RDHPC **Hercules** and **Gaea C6** (machine profiles in
 | `ufs_schism` | UFS-Coastal: DATM + SCHISM |
 | `ufs_schism_ww3` | UFS-Coastal: DATM + SCHISM + WW3 |
 | `ufs_schism_cice` | UFS-Coastal: DATM + SCHISM + CICE |
+| `ufs_schism_ww3_cice` | UFS-Coastal: DATM + SCHISM + WW3 + CICE (in progress) |
 
 ## What it does
+
+```mermaid
+%%{init: {"markdownAutoWrap": false, "flowchart": {"wrappingWidth": 2000, "htmlLabels": true}}}%%
+flowchart TB
+  subgraph IN["You provide"]
+    direction LR
+    mesh["mesh: hgrid.gr3"]:::user
+    fixf["optional fix/ files: stations, river points"]:::user
+    tpxo["TPXO9 tide files"]:::user
+  end
+  subgraph BUILD["Build"]
+    direction LR
+    b1["SCHISM · UFS-Coastal · utilities, compiled from source"]:::shared
+  end
+  subgraph SETUP["Setup · once per project"]
+    direction LR
+    s1["vgrid.in · partition.prop · property files · nudging zone"]:::schism
+    s2["wwmbnd.gr3 (WWM) · mesh.msh, mod_def.ww3 (WW3)"]:::wave
+    s3["ice_mask.gr3 (MICE, CICE) · CICE grid (CICE)"]:::ice
+  end
+  subgraph PRE["Preprocess · every month"]
+    direction LR
+    dl["coho downloads HYCOM · ERA5 · GloFAS"]:::shared
+    p1["tides · rivers · sflux · hotstart · boundary and nudging files"]:::schism
+    p4["DATM forcing · UFS configuration (UFS)"]:::shared
+    p2["wwminput.nml (WWM) · ww3_shel.nml (WW3)"]:::wave
+    p3["mice.nml, ice in hotstart.nc (MICE) · ice_in (CICE)"]:::ice
+  end
+  subgraph RUN["Run · monthly chain"]
+    direction LR
+    r1["month 1"]:::schism -->|hotstart| r2["month 2"]:::schism -->|hotstart| r3["… month N"]:::schism
+  end
+  subgraph POST["Postprocess"]
+    direction LR
+    o1["field GIFs · tide gauges · buoys · satellite SST · Argo"]:::schism
+    o2["wave skill · altimetry (WWM, WW3)"]:::wave
+    o3["ice concentration vs NSIDC (MICE, CICE)"]:::ice
+  end
+  IN --> BUILD --> SETUP --> PRE --> RUN --> POST
+  classDef shared fill:#0E2F57,stroke:#6FA3DB,color:#E9F5FB
+  classDef user fill:#FFFFFF,stroke:#0B2545,stroke-dasharray:4 3,color:#071A31
+  classDef schism fill:#3B88C4,stroke:#0B2545,color:#FFFFFF
+  classDef wave fill:#9BE3E8,stroke:#0E2F57,color:#071A31
+  classDef ice fill:#E9F5FB,stroke:#6FA3DB,color:#071A31
+  classDef waveice fill:#E9F5FB,stroke:#2FB8C4,stroke-width:4px,color:#071A31
+  classDef tool fill:transparent,stroke:#6FA3DB,stroke-dasharray:4 3,color:#3B88C4
+  style IN fill:transparent,stroke:#6FA3DB
+  style BUILD fill:transparent,stroke:#6FA3DB
+  style SETUP fill:transparent,stroke:#6FA3DB
+  style PRE fill:transparent,stroke:#6FA3DB
+  style RUN fill:transparent,stroke:#6FA3DB
+  style POST fill:transparent,stroke:#6FA3DB
+```
 
 | Phase | Command | Main steps |
 |---|---|---|
