@@ -173,7 +173,8 @@ ENV_SPECS = {
         ],
         # ocstrack: Argo float collocation (download_argo,
         # collocate_argo). pip-only, no conda-forge package.
-        "pip_packages": ["ocstrack"],
+        # >=1.1: 1.0.1 fails on SCHISM output (expects a "node" dim).
+        "pip_packages": ["ocstrack>=1.1"],
         "verify_imports": [
             "yaml", "dateutil", "cdsapi", "netCDF4",
             "xarray", "scipy",
@@ -198,7 +199,7 @@ ENV_SPECS = {
         ],
         # ocstrack also in coho_plot for SLURM collocate jobs
         # that use the coho_plot interpreter.
-        "pip_packages": ["ocstrack"],
+        "pip_packages": ["ocstrack>=1.1"],
         "verify_imports": [
             "xarray", "matplotlib", "cartopy", "imageio",
             "netCDF4", "pandas", "numpy", "yaml",
