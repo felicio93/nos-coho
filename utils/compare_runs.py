@@ -51,7 +51,11 @@ Run directories are found as $R/M{id}/R{id}/R{id}_*/outputs; observations
 in $R/M{id}/obs/coops of the first run that has them. The project configs
 are not loaded (only postprocess.yaml is read, for the zoom boxes, padding
 and cadence), so this works for projects made before modelsetup.yaml.
-The frames are drawn in parallel (--workers); run "maps" on a compute node.
+The frames are drawn in parallel (--workers); run "maps" and "sst" on a
+compute node. Each worker holds every run's mesh and draws all of its
+triangles (~1.7 KB per triangle and run: ~12 GB for two runs of a 3.6 M
+element mesh), so --workers is lowered automatically to what fits in the
+job's memory (SLURM allocation, else the node's available memory).
 """
 
 import argparse
@@ -168,6 +172,59 @@ def _stack_times(root: Path, pid: str) -> dict:
             for i, t in enumerate(times):
                 index.setdefault(np.datetime64(t, "s"), (str(nc), i))
     return index
+
+
+# =============================================================================
+# Memory: how many workers fit
+# =============================================================================
+
+# Bytes per triangle drawn by one worker (matplotlib tripcolor + the meshes it
+# keeps), measured on Gaea C6: 32 workers x 2 runs x 3.6 M triangles used
+# 376 GB (~1.6 KB per triangle and run); rounded up.
+_BYTES_PER_TRI = 1700
+
+
+def _available_bytes():
+    """Memory this job may use: the SLURM allocation if one is set, else what
+    the node has available."""
+    import os
+    lim = []
+    for k in ("SLURM_MEM_PER_NODE",):
+        v = os.environ.get(k, "")
+        if v.isdigit() and int(v) > 0:
+            lim.append(int(v) * 1024 ** 2)
+    v = os.environ.get("SLURM_MEM_PER_CPU", "")
+    n = os.environ.get("SLURM_CPUS_ON_NODE", "")
+    if v.isdigit() and n.isdigit() and int(v) > 0:
+        lim.append(int(v) * int(n) * 1024 ** 2)
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemAvailable:"):
+                lim.append(int(line.split()[1]) * 1024)
+                break
+    except OSError:
+        pass
+    return min(lim) if lim else None
+
+
+def _cap_workers(requested, ntris, extra_gb=0.0):
+    """requested, lowered so that the workers fit in this job's memory
+    (85 %, after the parent process): each worker holds every run's mesh and
+    draws all of its triangles."""
+    avail = _available_bytes()
+    if not avail or requested <= 1:
+        return requested
+    per = _BYTES_PER_TRI * sum(ntris) + extra_gb * 1024 ** 3
+    parent = 0.5 * per
+    fit = max(1, int((0.85 * avail - parent) // per))
+    gb = 1024 ** 3
+    if fit < requested:
+        print(f"  NOTE: using {fit} worker(s) instead of {requested}: "
+              f"~{per / gb:.1f} GB each, {avail / gb:.0f} GB available")
+        return fit
+    print(f"  memory: {requested} worker(s) x ~{per / gb:.1f} GB "
+          f"of {avail / gb:.0f} GB available")
+    return requested
 
 
 # =============================================================================
@@ -358,6 +415,7 @@ def run_maps(a):
 
     first_ncs = [index[r][times[0]][0] for r in range(len(pids))]
     meshes = [pc.load_mesh(Path(f)) for f in first_ncs]
+    a.workers = _cap_workers(a.workers, [len(m[3].triangles) for m in meshes])
     extents = _extents([{"x": m[0], "y": m[1]} for m in meshes], zooms, pad)
     specs = _var_specs(a.vars or list(MAP_VARS), pp, a)
     for v, sp in specs.items():
@@ -699,6 +757,8 @@ def run_sst(a):
                  if a.frame_every_days and k % a.frame_every_days == 0 else None)
         tasks.append((d, [dr[d] for dr in days_runs], sat_files[d], frame))
     nfr = sum(1 for tk in tasks if tk[3])
+    a.workers = _cap_workers(a.workers, [len(m["tris"]) for m in meshes],
+                             extra_gb=len(lat) * len(lon) * 16 / 1024 ** 3)
     print(f"Comparing {len(tasks)} days ({nfr} frames) on {a.workers} worker(s)...")
     rows = []
     acc = [(np.zeros(len(mp[0])), np.zeros(len(mp[0]))) for mp in maps]

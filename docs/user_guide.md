@@ -1363,9 +1363,18 @@ Stand-alone tools in `utils/` (not workflow steps; run them by hand):
 | Tool | Purpose |
 |------|---------|
 | `compare_runs.py timeseries` | water level (CO-OPS) and water temperature (CO-OPS, NDBC; sensor depth) at every station, observation plus one line per run, bias / RMSE / R² in the legend, one y range per variable over all stations (`--yrange temp=0,20` fixes it), skill CSV per variable |
-| `compare_runs.py maps` | side-by-side GIFs (2 x 2 for four runs) of out2d or 3D fields at a layer (`--vars temperature salinity verticalVelocity`, ranges from the first run's `plot_outputs_vars`), whole mesh and `plot_zooms`; `--max-mb 10` thins frames until each GIF fits. Run on a compute node |
+| `compare_runs.py maps` | side-by-side GIFs (2 x 2 for four runs) of 2D fields or 3D fields at a layer (`--vars temperature salinity verticalVelocity`, or `--vars all` for every `plot_outputs_vars` entry; ranges from the first run's `plot_outputs_vars`), whole mesh and `plot_zooms`; `--max-mb 10` thins frames until each GIF fits. Reads new I/O (`out2d`, per-variable files) and old I/O (UFS `schout_*.nc`), in any mix, so standalone and UFS runs compare directly. Frames already drawn are kept, so a rerun only draws the missing ones. Run on a compute node |
+| `compare_runs.py sst` | surface temperature of every run against the LEO L3S satellite SST (`obs/sst_leo` of the first run that has it), each day all runs and the satellite share: daily frames (satellite, each run, each run minus satellite) as a GIF, the time-mean difference map per run, daily / monthly / whole-period bias, RMSE and r over the satellite pixels inside the mesh (CSV), and a daily skill timeseries. Model value: daily mean (default, as `compare_sst`) or `--sst-match noon`. Run on a compute node |
 | `compare_runs.py fixmaps` | the `inspect_mesh` plots of every run tiled one panel per run |
 | `compare_runs.py argo` | Argo profile matrix and skill histograms with one colour per run, on the profiles all runs collocated |
+
+`maps` and `sst` draw in parallel (`--workers`). Each worker holds every
+run's mesh and draws all of its triangles, about 1.7 KB per triangle and
+run: ~12 GB per worker for two runs of the 3.6 M-element Alaska mesh. The
+tool lowers `--workers` to what fits in the job's memory (the SLURM
+allocation, else the node's available memory) and prints the number it
+uses; on Gaea C6 (384 GB) that is about 28 workers for two runs of that
+mesh.
 | `make_variant.py` | a variant project from a base: same model with other boundary flags, or (`--model`) another model on the same mesh and inputs; see [Variant projects](#variant-projects-sharing-inputs) |
 | `refresh_monitors.py <project dir>` | re-render `auto_hotstart.py` in every run folder without `run.done` from the current template, keeping each folder's settings (previous file kept as `auto_hotstart.py.prev`); a running monitor keeps its code, the next group uses the new one |
 | `merge_source_nc.py` | merge `source.nc` files (e.g. GloFAS rivers of `gen_source` plus a USGS gauge); run after `gen_source`, before `setup_run` |

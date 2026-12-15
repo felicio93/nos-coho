@@ -471,6 +471,25 @@ that project's terminal; it resumes with the failed month.
 **Do not start a second `coho` command for a project while its terminal is
 still running one.** With one terminal per project this is easy to see.
 
+**When runs are finished, compare them** with `utils/compare_runs.py`
+(details in the user guide, "Utilities"). Stations and Argo are light enough
+for the login node; the field maps and the satellite SST need a compute node:
+```bash
+cd $WF
+PY=/ncrc/proj/nos-surge/$USER/miniconda3/envs/coho_plot/bin/python
+O=$R/compare/M10_M13; mkdir -p $O
+$PY utils/compare_runs.py timeseries --root $R --runs 10 13 --labels SCHISM "UFS SCHISM" --out $O
+$PY utils/compare_runs.py argo       --root $R --runs 10 13 --labels SCHISM "UFS SCHISM" --out $O
+sbatch -M c6 -A nos-surge -N 1 -t 06:00:00 -J cmpsst -o $R/compare/cmpsst_%j.out --wrap \
+  "cd $WF && $PY utils/compare_runs.py sst --root $R --runs 10 13 --labels SCHISM 'UFS SCHISM' --out $O --workers 24"
+sbatch -M c6 -A nos-surge -N 1 -t 12:00:00 -J cmpmaps -o $R/compare/cmpmaps_%j.out --wrap \
+  "cd $WF && $PY utils/compare_runs.py maps --root $R --runs 10 13 --labels SCHISM 'UFS SCHISM' --out $O/maps --vars all --every-hours 24 --max-mb 20 --workers 24"
+```
+`timeseries` and `argo` need the runs' postprocessing (`station_skill`,
+`collocate_argo`) done. `maps` reads both standalone (new I/O) and UFS (old
+I/O) outputs; a killed or timed-out `maps` job resumes where it stopped when
+submitted again.
+
 ---
 
 ## 7. What we learned on Gaea
@@ -489,6 +508,7 @@ are fixed in coho or in the templates unless noted.
 | CICE (and MICE) abort in `step_therm1`: energy conservation error, fresh ice (salinity ~0) | the mesh includes land and intertidal flats; ice formed there from the salinity of dry nodes | `gen_ice_mask`: no ice where depth < tidal amplitude sum + 0.5 m (user guide, "Ice mask") |
 | WW3 segfault in `w3sin4` after a storm; wave heights larger than the water depth at shallow nodes | WW3's implicit source integration (`IMPSOURCE = T`) skips the depth limiter, and breaking alone does not hold the energy | `IMPSOURCE = F`, `FMICHE = 0.8` in `namelists.nml` (template default now); in an older project change them and remake `mod_def.ww3` |
 | ~600 GB of `PET*.ESMF_LogFile` per month (UFS+CICE) | `Si_hi` missing from the field dictionary: one error at start makes ESMF log everything | `Si_hi` added to `fd_ufs.yaml` (template). The run reads each month's copy `I1x/I1x_<month>/fd_ufs.yaml` |
+| `compare_runs.py maps` killed after an hour (exit 0:9, MaxRSS 376 GB) | 32 workers x ~12 GB (each holds both runs' 3.6 M-element meshes) exceeded the node | `--workers` is now lowered to fit the job's memory; the rerun resumed from the frames already drawn |
 | A rebuilt executable is not used | `setup_run` copies the executable into each run folder once | copy the new `bin/` executable into the run folders of months not yet run |
 
 If a setting must change after preprocessing, remember where the run reads it

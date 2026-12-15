@@ -1331,8 +1331,17 @@ the band within `--near-km` against `--far-km`):
 sbatch -A nos-surge -p hercules -N 1 -n 1 -c 8 --mem 64G -t 01:00:00 -J bw -o $OUT/boundary.log \
     --wrap "cd $WF && $PY utils/compare_runs.py boundary --root $SWF_PROJ --runs 37 38 39 --labels control tides_only relaxed_vel --out $OUT"
 ```
-`--labels` gives each run a name (same order as `--runs`). `maps` needs the
-`out2d`/3D outputs of every run; `timeseries` needs the `staout_*` files;
+`sst` compares each run with the LEO satellite SST (daily frames, the
+time-mean model minus satellite map, bias / RMSE / r per day, month and
+period):
+```bash
+sbatch -A nos-surge -p hercules -N 1 -n 1 -c 40 --mem 200G -t 04:00:00 -J sst -o $OUT/sst.log \
+    --wrap "cd $WF && $PY utils/compare_runs.py sst --root $SWF_PROJ --runs 70 72 73 74 --out $OUT --workers 16"
+```
+`--labels` gives each run a name (same order as `--runs`). `maps --vars all`
+draws every `plot_outputs_vars` entry. Each worker needs about 1.7 KB per
+mesh triangle and run, and `--workers` is lowered to fit the job's `--mem`.
+`maps` and `sst` read new I/O and old I/O (UFS `schout_*.nc`) outputs; `timeseries` needs the `staout_*` files;
 `fixmaps` needs `inspect_mesh` to have run for each project.
 
 ---
