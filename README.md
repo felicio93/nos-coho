@@ -133,6 +133,85 @@ Several models can share one mesh and its inputs: `utils/make_variant.py
 --model` turns a SCHISM project into its WWM, MICE, UFS, WW3 and CICE
 siblings without redoing the preprocessing.
 
+## Project layout
+
+Each project is one folder, here `M00`, a SCHISM + WWM + MICE setup
+(`model_type: schism_wwm_mice`) run in monthly groups. `I` holds what goes
+**in** (one folder per month), `R` is where it **runs** (each month starts
+from the previous month's hotstart) and `P` holds the **products**; `fix/` is
+shared by all months and `config/` is the only place you edit.
+
+```text
+COHO/                                   project_dir: one folder holds all projects
+|-- src/                                shared source checkouts and builds (SCHISM, UFS-Coastal)
+`-- M00/                                one project = one model setup
+    |-- config/                         what YOU edit (YAML)
+    |   |-- project.yaml                dates, grouping (monthly), SLURM, executables
+    |   |-- domain.yaml                 lon/lat box for downloads and plots
+    |   |-- modelsetup.yaml             vgrid, property files, nudging zone, ice mask
+    |   |-- schism_wwm_mice.yaml        tides, open-boundary flags, model options
+    |   |-- steps.yaml                  which steps run
+    |   |-- postprocess.yaml            plots and skill settings
+    |   |-- build.yaml                  what to compile (SCHISM + WWM + MICE, patches)
+    |   `-- envs.yaml                   conda environments
+    |
+    |-- fix/                            time-independent inputs (single source, linked into runs)
+    |   |-- hgrid.gr3  hgrid.ll         the mesh                         (you provide)
+    |   |-- station.in  source_*.csv    stations, river points           (you provide)
+    |   |-- param.nml  run_test  run_comb                                (templates)
+    |   |-- wwminput.nml                WWM settings                     (template)
+    |   |-- mice.nml  namelist.icepack  MICE / Icepack settings          (templates)
+    |   |-- vgrid.in  partition.prop    vertical grid, domain split      (setup phase)
+    |   |-- *.gr3  tvd.prop             property files, nudging zone     (setup phase)
+    |   |-- wwmbnd.gr3                  WWM boundary types               (setup phase)
+    |   `-- ice_mask.gr3                no ice on land / intertidal      (setup phase)
+    |
+    |-- bin/                            executables + BUILD_INFO.yaml    (build phase)
+    |-- build/                          build markers (recipe hashes)
+    |
+    |-- raw/                            downloads, a permanent cache
+    |   |-- hycom/                      ocean: SSH, T/S, currents (+ ice for the start)
+    |   |-- era5/                       atmosphere (incl. snowfall)
+    |   `-- glofas/                     river discharge
+    |
+    |-- I00/                            model inputs, one folder per group (month)
+    |   |-- I00_202410/
+    |   |   |-- param.nml  bctides.in   run settings, tides
+    |   |   |-- sflux/                  atmospheric forcing
+    |   |   |-- source.nc               rivers
+    |   |   |-- elev2D.th.nc  uv3D.th.nc  TEM_3D.th.nc  SAL_3D.th.nc    open boundaries
+    |   |   |-- TEM_nu.nc  SAL_nu.nc    nudging
+    |   |   |-- hotstart.nc             initial state, ocean + ice (first month only)
+    |   |   |-- wwminput.nml  mice.nml  per-month WWM and MICE settings
+    |   |   `-- *.done                  step markers (resume after any stop)
+    |   |-- I00_202411/
+    |   `-- ...
+    |
+    |-- R00/                            run folders, one per month, chained by hotstarts
+    |   |-- R00_202410/
+    |   |   |-- (links to fix/ and I00_202410/)
+    |   |   |-- pschism_..._WWM_MICE    the executable
+    |   |   |-- run_test  run_comb      SLURM job cards (model, hotstart combine)
+    |   |   |-- auto_hotstart.py        the run monitor
+    |   |   |-- outputs/                SCHISM, WWM and MICE output, mirror.out,
+    |   |   |                           hotstart_it=N.nc  ->  starts the next month
+    |   |   `-- run.done
+    |   |-- R00_202411/                 hotstart.nc -> R00_202410/outputs/hotstart_it=N.nc
+    |   `-- ...
+    |
+    |-- obs/                            observations: tide gauges, buoys, satellite SST,
+    |                                   Argo, altimetry, sea-ice concentration
+    |-- P00/                            postprocessing products
+    |   |-- P00_plot_outputs/           field GIFs
+    |   |-- P00_station_skill/          model vs tide gauges and buoys
+    |   |-- P00_compare_sst/            model vs satellite SST
+    |   |-- P00_collocate_argo/         model vs Argo profiles
+    |   |-- P00_collocate_altimetry/    waves vs satellite altimetry
+    |   `-- ...seaice                   ice concentration vs NSIDC
+    |-- D00/                            diagnostic plots (mesh, inputs, during the run)
+    `-- logs/                           coho and SLURM logs
+```
+
 ## Install
 
 ```bash
