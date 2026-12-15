@@ -12,6 +12,7 @@ old I/O schout of UFS runs) on the same area, e.g. the 2D Norton Sound runs M31-
                 U and V; --vars takes any plot_outputs_vars entry of the first
                 run's postprocess.yaml (3D ones at their layer, e.g. surface
                 temperature), with its colour range unless --range is given.
+                --vars all: every plot_outputs_vars entry (as plot_outputs).
                 --max-mb thins the frames of a GIF evenly until it fits.
     timeseries  water level (CO-OPS) and water temperature (CO-OPS and NDBC,
                 at the station's sensor depth as in station_skill) at every
@@ -84,6 +85,11 @@ def _var_specs(names, pp, a) -> dict:
             sys.exit(f"ERROR: --range {r}: use NAME=LO,HI")
         ranges[k] = (lo, hi)
     lims = {"elev": (-a.elev_lim, a.elev_lim), "vel": (-a.vel_lim, a.vel_lim)}
+    if list(names) == ["all"]:
+        names = list(entries)
+        if not names:
+            sys.exit("ERROR: --vars all: the first run's postprocess.yaml has "
+                     "no plot_outputs_vars")
     specs = {}
     for n in names:
         if n in entries:
@@ -1438,7 +1444,8 @@ def main(argv=None):
     m = sub.choices["maps"]
     m.add_argument("--vars", nargs="+",
                    help="variables (default: elevation, depthAverageVelX/Y); "
-                        "others from the first run's plot_outputs_vars")
+                        "others from the first run's plot_outputs_vars; 'all' "
+                        "for every plot_outputs_vars entry")
     m.add_argument("--range", nargs="+",
                    help="colour range overrides, NAME=LO,HI")
     m.add_argument("--max-mb", type=float, default=None,
