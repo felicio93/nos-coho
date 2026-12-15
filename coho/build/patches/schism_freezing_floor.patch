@@ -1,0 +1,25 @@
+diff --git a/src/Hydro/transport_TVD_imp.F90 b/src/Hydro/transport_TVD_imp.F90
+index fc27c855..101261be 100644
+--- a/src/Hydro/transport_TVD_imp.F90
++++ b/src/Hydro/transport_TVD_imp.F90
+@@ -2019,8 +2019,19 @@
+ 
+         !Post-proc
+         do k=kbe(i)+1,nvrt
+-          if(ihconsv/=0) tr_el(1,k,i)=max(tempmin,min(tempmax,tr_el(1,k,i)))
++          ! nos-coho patch (schism_freezing_floor): temperature is kept at or
++          ! above the freezing point of its salinity, Tf(S) = S/(-18.48 +
++          ! 0.01848 S) (CICE mushy / coastal-coupling formula, no pressure
++          ! term), not only above the fixed tempmin. Without it, water outside
++          ! the ice model (e.g. under CICE land cells along the coast) is
++          ! cooled by the atmosphere far below Tf (down to tempmin = -2 C in
++          ! fresh water) and feeds CICE's coastal frzmlt -> runaway frazil.
++          ! Salinity is clamped first so Tf uses the bounded value. Like the
++          ! tempmin clamp, the heat added is not passed to an ice model.
+           if(isconsv/=0) tr_el(2,k,i)=max(saltmin,min(saltmax,tr_el(2,k,i)))
++          if(ihconsv/=0) tr_el(1,k,i)=max(tempmin, &
++     &      tr_el(2,k,i)/(-18.48d0+0.01848d0*tr_el(2,k,i)), &
++     &      min(tempmax,tr_el(1,k,i)))
+ 
+ !#ifdef USE_SED
+ !          do j=irange_tr(1,5),irange_tr(2,5) !1,ntr
