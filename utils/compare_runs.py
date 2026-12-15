@@ -13,6 +13,14 @@ old I/O schout of UFS runs) on the same area, e.g. the 2D Norton Sound runs M31-
                 run's postprocess.yaml (3D ones at their layer, e.g. surface
                 temperature), with its colour range unless --range is given.
                 --vars all: every plot_outputs_vars entry (as plot_outputs).
+                Wave fields (sigWaveHeight, meanWavePeriod, meanWaveDirection,
+                peakPeriod) of a UFS SCHISM+WW3 run are read from WW3's
+                *.out_grd.ww3.nc (same node order as the hgrid); with --vars
+                all they are added when a run has WW3 output. Ice fields of a
+                UFS SCHISM+CICE run (iceTracer_1/2/3, iceVelocityX/Y, the MICE
+                names) come from CICE's daily history, each node taking its
+                CICE cell (as compare_seaice); list the MICE run first so its
+                plot_outputs_vars give the ice entries.
                 --max-mb thins the frames of a GIF evenly until it fits.
     timeseries  water level (CO-OPS) and water temperature (CO-OPS and NDBC,
                 at the station's sensor depth as in station_skill) at every
@@ -26,6 +34,20 @@ old I/O schout of UFS runs) on the same area, e.g. the 2D Norton Sound runs M31-
                 difference map per run, daily / monthly / whole-period skill
                 (bias, RMSE, r over the satellite pixels inside the mesh) as
                 CSV, and a daily skill timeseries.
+    waves       NDBC wave height, mean period and direction at the wave
+                stations of the first run's station.in: observation plus one
+                line per run (SCHISM+WWM wwm_sta_*.nc, UFS SCHISM+WW3
+                ww3.*_tab.nc), bias / RMSE / R^2 in the legend (direction:
+                wrapped differences, circular R^2), wave_skill.csv.
+    altimetry   satellite Hs against every run on the collocations all runs
+                share (P{id}_collocate_altimetry, each run's plot filters):
+                scatter per run, skill table (common and own points), monthly
+                skill, bias by observed Hs, mean-difference maps.
+    seaice      sea-ice concentration of every run against NOAA/NSIDC on the
+                days all runs share, from each run's compare_seaice
+                (MICE or CICE): extent, IIEE, bias, RMSE timeseries, summary
+                and monthly tables, side-by-side GIFs of the daily maps and of
+                model - NSIDC.
     fixmaps     the start-up diagnostic maps (D{id}/D{id}_fix/*.jpg of
                 inspect_mesh) tiled one panel per run.
     boundary    vertical velocity against distance from the open boundary:
@@ -108,6 +130,10 @@ def _var_specs(names, pp, a) -> dict:
                         "vmin": e.get("vmin"), "vmax": e.get("vmax"),
                         "prefix": e.get("file_prefix") or "out2d",
                         "layer": layer}
+        elif n in WAVE_MAP_DEFAULTS:
+            lab, cm, lo, hi = WAVE_MAP_DEFAULTS[n]
+            specs[n] = {"label": lab, "cmap": cm, "vmin": lo, "vmax": hi,
+                        "prefix": "out2d", "layer": None}
         elif n in MAP_VARS:
             label, kind = MAP_VARS[n]
             specs[n] = {"label": label, "cmap": "RdBu_r",
@@ -287,6 +313,142 @@ def _init_worker(root, pids, first_ncs, extents):
 _OLDIO_EXTRA = {"dryFlagElement": "wetdry_elem", "dryFlagNode": "wetdry_node"}
 
 
+# Wave fields of a UFS SCHISM+WW3 run are in WW3's own gridded output
+# (R{id}_<group>/YYYYMMDD.HHMMSS.out_grd.ww3.nc, one time per file, WW3 node
+# order = hgrid node order): new I/O (WWM) name -> (WW3 name, transform).
+WW3_FIELD = {
+    "sigWaveHeight":       ("HS",  None),
+    "meanWavePeriod":      ("T01", None),
+    "zeroDowncrossPeriod": ("T02", None),
+    "meanWaveDirection":   ("THM", "deg"),
+    "peakPeriod":          ("FP0", "inv"),
+}
+# Colour ranges used when the first run's postprocess.yaml has no entry for
+# a wave field (e.g. a WW3 run listed first).
+WAVE_MAP_DEFAULTS = {
+    "sigWaveHeight":     ("Significant wave height (m)", "jet", 0.0, 6.0),
+    "meanWavePeriod":    ("Mean wave period TM01 (s)", "viridis", 0.0, 14.0),
+    "meanWaveDirection": ("Mean wave direction (deg, from)", "twilight", 0.0, 360.0),
+    "peakPeriod":        ("Peak period (s)", "viridis", 0.0, 20.0),
+}
+
+
+def _ww3_index(root: Path, pid: str) -> dict:
+    """{datetime64[s]: path} of the WW3 gridded output files of a run (empty
+    for runs without WW3)."""
+    import numpy as np
+    out = {}
+    for rdir in sorted((_mdir(root, pid) / f"R{pid}").glob(f"R{pid}_*")):
+        for f in sorted(rdir.glob("*.out_grd.ww3.nc")):
+            d, h = f.name.split(".")[:2]
+            try:
+                tt = np.datetime64(f"{d[:4]}-{d[4:6]}-{d[6:8]}T"
+                                   f"{h[:2]}:{h[2:4]}:{h[4:6]}", "s")
+            except ValueError:
+                continue
+            out.setdefault(tt, str(f))
+    return out
+
+
+def _read_ww3(path, var):
+    """One WW3 gridded field at all nodes, as the WWM-named variable."""
+    import numpy as np
+    import netCDF4
+    name, how = WW3_FIELD.get(var, (None, None))
+    if name is None or path is None:
+        return None
+    files = _W.setdefault("files", {})
+    ds = files.get(path)
+    if ds is None:
+        if not Path(path).exists():
+            return None
+        ds = files[path] = netCDF4.Dataset(path)
+    if name not in ds.variables:
+        return None
+    v = np.ma.filled(ds.variables[name][:], np.nan).astype("f8").ravel()
+    v[v < -900] = np.nan
+    if how == "deg":
+        v = np.degrees(v) % 360.0 if np.nanmax(np.abs(v)) <= 6.5 else v % 360.0
+    elif how == "inv":
+        with np.errstate(divide="ignore", invalid="ignore"):
+            v = np.where(v > 0, 1.0 / v, np.nan)
+    return v
+
+
+# Ice fields of a UFS SCHISM+CICE run are in CICE's daily history
+# (R{id}_<group>/history/iceh.YYYY-MM-DD.nc) on the regular lon/lat grid of
+# gen_cice_grid (fix/cice/grid_cice.nc); every SCHISM node takes the value of
+# the CICE cell that contains it (as compare_seaice). MICE name -> CICE names
+# (first one present is used).
+CICE_FIELD = {
+    "iceTracer_2":  ("aice",),            # concentration
+    "iceTracer_1":  ("hi", "vice"),       # cell-mean ice thickness (m)
+    "iceTracer_3":  ("hs", "vsno"),       # cell-mean snow thickness (m)
+    "iceVelocityX": ("uvel",),
+    "iceVelocityY": ("vvel",),
+}
+
+
+def _cice_setup(root: Path, pid: str, x, y):
+    """{'files': {date: path}, 'idx': CICE cell of every node (-1 outside)}
+    for a CICE run, or {} for other runs."""
+    import numpy as np
+    import netCDF4
+    import datetime as dt
+    files = {}
+    for rdir in sorted((_mdir(root, pid) / f"R{pid}").glob(f"R{pid}_*")):
+        for f in sorted((rdir / "history").glob("iceh.*.nc")):
+            try:
+                d = dt.date.fromisoformat(f.name.split(".")[1][:10])
+            except ValueError:
+                continue
+            files.setdefault(d, []).append(str(f))
+    g = _mdir(root, pid) / "fix" / "cice" / "grid_cice.nc"
+    if not files or not g.exists():
+        return {}
+    with netCDF4.Dataset(str(g)) as nc:
+        tlon = np.rad2deg(np.asarray(nc["tlon"][:], "f8"))
+        tlat = np.rad2deg(np.asarray(nc["tlat"][:], "f8"))
+    ny, nx = tlon.shape
+    dlon, dlat = tlon[0, 1] - tlon[0, 0], tlat[1, 0] - tlat[0, 0]
+    lon0, lat0 = tlon[0, 0] - dlon / 2, tlat[0, 0] - dlat / 2
+    i = np.floor(((np.asarray(x) - lon0) % 360.0) / dlon).astype(np.int64)
+    j = np.floor((np.asarray(y) - lat0) / dlat).astype(np.int64)
+    inside = (i >= 0) & (i < nx) & (j >= 0) & (j < ny)
+    return {"files": files, "idx": np.where(inside, j * nx + i, -1)}
+
+
+def _read_cice(cice, var, t):
+    """Daily-mean CICE field at the SCHISM nodes for the day before time t
+    (the day that ends at a 00 UTC frame)."""
+    import numpy as np
+    import netCDF4
+    names = CICE_FIELD.get(var)
+    if not names or not cice:
+        return None
+    day = (np.datetime64(t, "s") - np.timedelta64(12, "h")).astype("datetime64[D]").item()
+    fl = cice["files"].get(day)
+    if not fl:
+        return None
+    tot, n = None, 0
+    for f in fl:
+        with netCDF4.Dataset(f) as nc:
+            name = next((v for v in names if v in nc.variables), None)
+            if name is None:
+                return None
+            a = np.ma.filled(nc[name][:].astype("f8"), np.nan)
+        a = a.reshape(-1, a.shape[-2], a.shape[-1])
+        for k in range(a.shape[0]):
+            tot = a[k] if tot is None else tot + a[k]
+            n += 1
+    field = (tot / n).ravel()
+    field[np.abs(field) > 1e20] = np.nan
+    if var == "iceTracer_2":
+        field[(field < 0) | (field > 1.0001)] = np.nan
+    idx = cice["idx"]
+    return np.where(idx >= 0, field[np.clip(idx, 0, None)], np.nan)
+
+
 def _read(path, var, idx, layer=None):
     """One time of a variable at all nodes (or elements): the given level of
     a 3D variable (layer, default surface), and for old I/O the new I/O name
@@ -343,7 +505,14 @@ def _draw_frame(task, labels, extents, specs, dpi):
         ax = axes.flat[r]
         m = _W["meshes"][r]
         sel, tri = _W["sub"][(r, ext_name)]
-        vals = _read(_var_path(path, sp["prefix"]), var, idx, sp["layer"])
+        ww3 = (_W.get("ww3") or [{}] * n)[r]
+        cice = (_W.get("cice") or [{}] * n)[r]
+        if ww3 and var in WW3_FIELD:
+            vals = _read_ww3(ww3.get(np.datetime64(t, "s")), var)
+        elif cice and var in CICE_FIELD:
+            vals = _read_cice(cice, var, t)
+        else:
+            vals = _read(_var_path(path, sp["prefix"]), var, idx, sp["layer"])
         if vals is not None and len(sel):
             dry = _read(path, "dryFlagElement", idx)
             mask = (pc.expand_elem_values(dry, m["is_tri"])[sel] > 0.5
@@ -418,6 +587,22 @@ def run_maps(a):
     a.workers = _cap_workers(a.workers, [len(m[3].triangles) for m in meshes])
     extents = _extents([{"x": m[0], "y": m[1]} for m in meshes], zooms, pad)
     specs = _var_specs(a.vars or list(MAP_VARS), pp, a)
+    _W["ww3"] = [_ww3_index(root, p) for p in pids]
+    _W["cice"] = [_cice_setup(root, p, m[0], m[1]) for p, m in zip(pids, meshes)]
+    for p, c in zip(pids, _W["cice"]):
+        if c:
+            print(f"  M{p}: CICE run, ice fields from {len(c['files'])} days of "
+                  f"history/iceh.*.nc (node -> CICE cell, "
+                  f"{int((c['idx'] >= 0).sum())} nodes inside the CICE grid)")
+    for p, w in zip(pids, _W["ww3"]):
+        if w:
+            print(f"  M{p}: WW3 run, wave fields from {len(w)} "
+                  f"*.out_grd.ww3.nc files")
+    if any(_W["ww3"]) and a.vars == ["all"]:
+        for v, (lab, cm, lo, hi) in WAVE_MAP_DEFAULTS.items():
+            if v not in specs:
+                specs[v] = {"label": lab, "cmap": cm, "vmin": lo, "vmax": hi,
+                            "prefix": "out2d", "layer": None}
     for v, sp in specs.items():
         lay = "" if sp["layer"] is None else (
             "  surface layer" if sp["layer"] == -1 else f"  level {sp['layer']}")
@@ -1052,6 +1237,533 @@ def run_timeseries(a):
 
 
 # =============================================================================
+# waves: NDBC wave stations
+# =============================================================================
+
+# token, NDBC column, label, unit, circular
+WAVE_TS = {
+    "hs":   ("HS",   "WVHT", "Significant wave height", "m",   False),
+    "tm01": ("TM01", "APD",  "Mean wave period (TM01 / APD)", "s", False),
+    "dm":   ("DM",   "MWD",  "Mean wave direction (from)", "deg", True),
+}
+_WWM_STA_VAR = {"HS": "HS", "TM01": "TM01", "DM": "DM"}
+_WW3_STA_VAR = {"HS": "hs", "TM01": "tr", "DM": "th1m"}
+
+
+def _wave_kind(root: Path, pid: str):
+    """'wwm' (wwm_sta_*.nc), 'ww3' (ww3.*_tab.nc) or None."""
+    for rdir in sorted((_mdir(root, pid) / f"R{pid}").glob(f"R{pid}_*")):
+        if next(rdir.glob("wwm_sta_*.nc"), None):
+            return "wwm"
+        if next(rdir.glob("ww3.*_tab.nc"), None):
+            return "ww3"
+    return None
+
+
+def _wave_sta(root: Path, pid: str, kind: str, sid: str, tok: str):
+    """Model wave series at station sid over all run groups (pd.Series)."""
+    import numpy as np
+    import pandas as pd
+    import netCDF4
+    rdirs = sorted((_mdir(root, pid) / f"R{pid}").glob(f"R{pid}_*"))
+    parts = []
+    if kind == "wwm":
+        from coho.models.schism_wwm.postprocess.wave_skill import (
+            _parse_nouts, _mjd_to_datetime64)
+        col = None
+        for rdir in rdirs:
+            f = rdir / "wwminput.nml"
+            if f.exists():
+                names = _parse_nouts(f)
+                if names:
+                    col = {n: i for i, n in enumerate(names)}.get(sid)
+                    break
+        if col is None:
+            return None
+        var = _WWM_STA_VAR[tok]
+        for rdir in rdirs:
+            for f in sorted(rdir.glob("wwm_sta_*.nc"),
+                            key=lambda q: int(q.stem.split("_")[-1])):
+                with netCDF4.Dataset(str(f)) as ds:
+                    if var not in ds.variables:
+                        continue
+                    tt = _mjd_to_datetime64(np.asarray(ds["ocean_time"][:], "f8"))
+                    vv = np.ma.filled(ds[var][:, col], np.nan).astype("f8")
+                vv[vv < -900] = np.nan
+                parts.append(pd.Series(vv, index=pd.to_datetime(tt)))
+    elif kind == "ww3":
+        var = _WW3_STA_VAR[tok]
+        for rdir in rdirs:
+            for f in sorted(rdir.glob("ww3.*_tab.nc")):
+                with netCDF4.Dataset(str(f)) as ds:
+                    if var not in ds.variables:
+                        continue
+                    names = [str(s).strip() for s in
+                             netCDF4.chartostring(ds["station_name"][:])]
+                    if sid not in names:
+                        continue
+                    k = names.index(sid)
+                    tv = ds["time"]
+                    tt = netCDF4.num2date(tv[:], tv.units,
+                                          only_use_cftime_datetimes=False,
+                                          only_use_python_datetimes=True)
+                    vv = np.ma.filled(ds[var][:, k], np.nan).astype("f8")
+                vv[np.abs(vv) > 1e30] = np.nan
+                parts.append(pd.Series(vv, index=pd.to_datetime(tt)))
+    if not parts:
+        return None
+    s = pd.concat(parts).sort_index()
+    return s[~s.index.duplicated(keep="first")]
+
+
+def run_waves(a):
+    """NDBC wave height, period and direction at the wave stations of the
+    first run's station.in: observation plus one line per run (SCHISM+WWM
+    wwm_sta_*.nc or UFS SCHISM+WW3 ww3.*_tab.nc), bias / RMSE / R^2 in the
+    legend (direction: wrapped differences, circular correlation)."""
+    import numpy as np
+    import pandas as pd
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import matplotlib.dates as mdates
+    from coho.core.station_parser import parse_station_in
+    from coho.models.schism_wwm.postprocess.wave_skill import (
+        _load_ndbc_wave_var, _metrics)
+
+    root, pids = Path(a.root), [str(p) for p in a.runs]
+    labels = a.labels or [f"M{p}" for p in pids]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    kinds = [_wave_kind(root, p) for p in pids]
+    for p, k in zip(pids, kinds):
+        print(f"  M{p}: wave stations from "
+              f"{ {'wwm': 'wwm_sta_*.nc (WWM)', 'ww3': 'ww3.*_tab.nc (WW3)'}.get(k, 'NONE (no wave station output)') }")
+    stas = parse_station_in(_mdir(root, pids[0]) / "fix" / "station.in")
+    colors = plt.get_cmap("tab10").colors
+    rows = []
+    for var in a.wave_vars:
+        tok, col, vlabel, unit, circ = WAVE_TS[var]
+        toks = {tok, "TM02"} if tok == "TM01" else {tok}
+        sids, names = [], {}
+        for s in stas:
+            if (s["source"] == "NDBC" and s["station_id"] not in sids
+                    and toks & {v.upper() for v in s["vars"]}):
+                sids.append(s["station_id"])
+                names[s["station_id"]] = s.get("name", s["station_id"])
+        print(f"\n{vlabel}: {len(sids)} NDBC station(s) in M{pids[0]}'s station.in")
+        series = []
+        for sid in sids:
+            mods = [None if k is None else _wave_sta(root, p, k, sid, tok)
+                    for p, k in zip(pids, kinds)]
+            have = [m for m in mods if m is not None and m.notna().any()]
+            if not have:
+                print(f"  {sid}: no model output, skipped")
+                continue
+            t0 = pd.Timestamp(a.start) if a.start else min(m.index[0] for m in have)
+            t1 = (pd.Timestamp(a.end) + pd.Timedelta(days=1)) if a.end else \
+                max(m.index[-1] for m in have)
+            obs = None
+            for p in pids:
+                o = _load_ndbc_wave_var({"project_dir": str(root), "project_id": p},
+                                        sid, col, str(t0.date()), str(t1.date()))
+                if len(o):
+                    obs = o.loc[t0:t1]
+                    break
+            series.append((sid, obs, mods, t0, t1))
+        if circ:
+            ylim = (0, 360)
+        else:
+            vals = [s[1].values for s in series if s[1] is not None] + \
+                [m.loc[s[3]:s[4]].dropna().values for s in series for m in s[2]
+                 if m is not None]
+            vals = np.concatenate(vals) if vals else np.array([1.0])
+            ylim = (0, float(np.nanpercentile(vals, 99.8)) * 1.08)
+        for sid, obs, mods, t0, t1 in series:
+            fig, ax = plt.subplots(figsize=(15, 4.5), constrained_layout=True)
+            if obs is not None:
+                if circ:
+                    ax.plot(obs.index, obs.values, "k.", ms=2, label="Observed")
+                else:
+                    ax.plot(obs.index, obs.values, color="k", lw=1.1, label="Observed")
+            for k, (p, lab, m) in enumerate(zip(pids, labels, mods)):
+                if m is None:
+                    continue
+                m = m.loc[t0:t1]
+                txt = lab
+                if obs is not None and len(obs):
+                    got = _metrics(obs, m.dropna(), a.resample, circular=circ)
+                    if got:
+                        n, mobs, bias, rmse, r2 = got
+                        txt += (f"  (bias {bias:+.2f}, RMSE {rmse:.2f} {unit}, "
+                                f"R$^2$ {r2:.2f})")
+                        rows.append({"variable": var, "station_id": sid,
+                                     "name": names[sid], "run": f"M{p}",
+                                     "label": lab, "n": n, "mean_obs": mobs,
+                                     "bias": bias, "rmse": rmse, "r2": r2})
+                if circ:
+                    ax.plot(m.index, m.values, ".", ms=1.5, color=colors[k % 10],
+                            label=txt)
+                else:
+                    ax.plot(m.index, m.values, lw=0.8, alpha=0.9,
+                            color=colors[k % 10], label=txt)
+            ax.set_xlim(t0, t1)
+            ax.set_ylim(*ylim)
+            ax.set_ylabel(f"{vlabel} ({unit})")
+            ax.set_title(f"{names[sid]} ({sid}, NDBC): {vlabel.lower()}, "
+                         f"observed vs models"
+                         + ("" if obs is not None else "  [no observations]"),
+                         fontsize=11, fontweight="bold")
+            ax.grid(True, ls="--", color="gray", lw=0.5)
+            ax.legend(loc="upper left", fontsize=9, markerscale=4)
+            loc = mdates.AutoDateLocator()
+            ax.xaxis.set_major_locator(loc)
+            ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
+            f = out / f"wave_{var}_{sid}.jpg"
+            fig.savefig(f, dpi=150)
+            plt.close(fig)
+            print(f"  Written: {f}" + ("" if obs is not None else "  (no observations)"))
+    if rows:
+        df = pd.DataFrame(rows)
+        f = out / "wave_skill.csv"
+        df.to_csv(f, index=False, float_format="%.4f")
+        print(f"\n  Written: {f}")
+        print("\nWave skill, median over stations (model - obs):")
+        med = df.groupby(["variable", "label"], sort=False)[
+            ["n", "bias", "rmse", "r2"]].median()
+        med["stations"] = df.groupby(["variable", "label"], sort=False).size()
+        print(med.round(3).to_string())
+
+
+# =============================================================================
+# altimetry: satellite Hs
+# =============================================================================
+
+def run_altimetry(a):
+    """Satellite altimeter Hs against every run, on the collocated points all
+    runs share (P{id}/P{id}_collocate_altimetry of each run, with the plot
+    filters of each run's postprocess.yaml): scatter per run, skill table
+    (common points and each run's own), monthly skill, bias by observed Hs
+    and maps of the mean difference."""
+    import numpy as np
+    import pandas as pd
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LogNorm
+    from coho.models.schism_wwm.postprocess.altimetry_plots import (
+        _load_collocated, _apply_filters, _compute_skill, _model_hs_varname)
+
+    root, pids = Path(a.root), [str(p) for p in a.runs]
+    labels = a.labels or [f"M{p}" for p in pids]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    frames = []
+    for p, lab in zip(pids, labels):
+        d = _mdir(root, p) / f"P{p}" / f"P{p}_collocate_altimetry"
+        ds = _load_collocated(d) if d.exists() else None
+        if ds is None:
+            sys.exit(f"ERROR: no collocated altimetry for M{p} in {d} "
+                     f"(run its collocate_altimetry step first)")
+        print(f"M{p} ({lab}):")
+        mask = _apply_filters(ds, _postprocess_yaml(root, p))
+        tm = pd.to_datetime(np.asarray(ds["time_obs"].values)[mask])
+        df = pd.DataFrame({
+            "time": tm.round("s"),
+            "lon": np.round(np.asarray(ds["lon_obs"].values, "f8")[mask] % 360, 4),
+            "lat": np.round(np.asarray(ds["lat_obs"].values, "f8")[mask], 4),
+            "source": np.asarray(ds["source_obs"].values)[mask].astype(str),
+            "obs": np.asarray(ds["obs_swh_adjusted"].values, "f8")[mask],
+            "mod": np.asarray(ds[_model_hs_varname(ds)].values, "f8")[mask]})
+        df = df.drop_duplicates(["time", "lon", "lat", "source"])
+        if a.start:
+            df = df[df["time"] >= pd.Timestamp(a.start)]
+        if a.end:
+            df = df[df["time"] < pd.Timestamp(a.end) + pd.Timedelta(days=1)]
+        frames.append(df)
+        ds.close()
+    key = ["time", "lon", "lat", "source"]
+    common = frames[0][key + ["obs"]]
+    for r, df in enumerate(frames):
+        common = common.merge(df[key + ["mod"]].rename(columns={"mod": f"mod{r}"}),
+                              on=key, how="inner")
+    print(f"\n{len(common)} collocated points common to all runs "
+          + ", ".join(f"(M{p}: {len(f)})" for p, f in zip(pids, frames)))
+    if not len(common):
+        sys.exit("ERROR: no collocated point common to all runs")
+
+    rows = []
+    for r, (p, lab) in enumerate(zip(pids, labels)):
+        for name, o, m in (("common", common["obs"].values, common[f"mod{r}"].values),
+                           ("own", frames[r]["obs"].values, frames[r]["mod"].values)):
+            sk = _compute_skill(o, m)
+            rows.append({"label": lab, "run": f"M{p}", "points": name, "n": sk["n"],
+                         "mean_obs": float(np.mean(o)), "bias": sk["bias"],
+                         "rmse": sk["rmse"], "si": sk["rmse"] / float(np.mean(o)),
+                         "r2": sk["r2"], "slope": sk["a"], "intercept": sk["b"]})
+    tab = pd.DataFrame(rows)
+    tab.to_csv(out / "altimetry_skill.csv", index=False, float_format="%.4f")
+    print("\nAltimetry Hs skill (model - satellite; si = RMSE / mean obs):")
+    print(tab.round(3).to_string(index=False))
+
+    common["month"] = common["time"].dt.strftime("%Y-%m")
+    mrows = []
+    for mo, g in common.groupby("month"):
+        for r, lab in enumerate(labels):
+            d = g[f"mod{r}"] - g["obs"]
+            mrows.append({"month": mo, "label": lab, "n": len(g),
+                          "bias": d.mean(), "rmse": float(np.sqrt((d ** 2).mean()))})
+    mon = pd.DataFrame(mrows)
+    mon.to_csv(out / "altimetry_skill_monthly.csv", index=False, float_format="%.4f")
+    print("\nPer month (bias / RMSE, m):")
+    print(mon.pivot(index="month", columns="label", values=["bias", "rmse"])
+          .round(3).to_string())
+
+    n = len(pids)
+    vmax = float(np.nanpercentile(common[["obs"] + [f"mod{r}" for r in range(n)]]
+                                  .values, 99.9))
+    fig, axes = plt.subplots(1, n, figsize=(5.6 * n + 0.8, 5.4),
+                             constrained_layout=True, squeeze=False)
+    bins = np.linspace(0, vmax, 120)
+    for r, lab in enumerate(labels):
+        ax = axes[0, r]
+        h = ax.hist2d(common["obs"], common[f"mod{r}"], bins=[bins, bins],
+                      cmap="viridis", norm=LogNorm(), cmin=1)
+        ax.plot([0, vmax], [0, vmax], "k--", lw=1)
+        st = tab[(tab["label"] == lab) & (tab["points"] == "common")].iloc[0]
+        ax.plot([0, vmax], [st["intercept"], st["intercept"] + st["slope"] * vmax],
+                color="r", lw=1.2)
+        ax.text(0.03, 0.97, f"n {int(st['n']):,}\nbias {st['bias']:+.3f} m\n"
+                f"RMSE {st['rmse']:.3f} m\nSI {st['si']:.3f}\nR$^2$ {st['r2']:.3f}\n"
+                f"fit {st['slope']:.2f}x{st['intercept']:+.2f}",
+                transform=ax.transAxes, va="top", fontsize=9,
+                bbox=dict(fc="white", ec="0.5", alpha=0.9))
+        ax.set_xlim(0, vmax)
+        ax.set_ylim(0, vmax)
+        ax.set_aspect("equal")
+        ax.set_xlabel("Satellite Hs (m)")
+        ax.set_ylabel(f"{lab} Hs (m)")
+        ax.set_title(lab, fontweight="bold")
+    fig.colorbar(h[3], ax=list(axes[0]), shrink=0.85).set_label("points per bin")
+    fig.suptitle(f"Altimeter Hs vs models: {len(common):,} common collocations",
+                 fontweight="bold")
+    fig.savefig(out / "altimetry_scatter.jpg", dpi=a.dpi)
+    plt.close(fig)
+
+    colors = plt.get_cmap("tab10").colors
+    edges = np.arange(0, np.ceil(vmax) + 0.5, 0.5)
+    mid = 0.5 * (edges[1:] + edges[:-1])
+    cat = pd.cut(common["obs"], edges)
+    fig, axs = plt.subplots(1, 2, figsize=(14, 4.6), constrained_layout=True)
+    for r, lab in enumerate(labels):
+        d = (common[f"mod{r}"] - common["obs"]).groupby(cat, observed=False)
+        cnt = d.count().values
+        b = np.where(cnt >= 30, d.mean().values, np.nan)
+        e = np.where(cnt >= 30, np.sqrt((d.apply(lambda x: (x ** 2).mean())).values), np.nan)
+        axs[0].plot(mid, b, "o-", color=colors[r], label=lab)
+        axs[1].plot(mid, e, "o-", color=colors[r], label=lab)
+    axs[0].axhline(0, color="k", lw=0.6)
+    axs[0].set_ylabel("Bias (m)")
+    axs[1].set_ylabel("RMSE (m)")
+    for ax in axs:
+        ax.set_xlabel("Satellite Hs bin (m), bins with >= 30 points")
+        ax.grid(alpha=0.3)
+        ax.legend()
+    fig.suptitle("Hs error by observed wave height", fontweight="bold")
+    fig.savefig(out / "altimetry_by_hs.jpg", dpi=a.dpi)
+    plt.close(fig)
+
+    fig, axs = plt.subplots(2, 1, figsize=(11, 6), sharex=True,
+                            constrained_layout=True)
+    for r, lab in enumerate(labels):
+        g = mon[mon["label"] == lab]
+        axs[0].plot(pd.to_datetime(g["month"]), g["bias"], "o-", color=colors[r], label=lab)
+        axs[1].plot(pd.to_datetime(g["month"]), g["rmse"], "o-", color=colors[r], label=lab)
+    axs[0].axhline(0, color="k", lw=0.6)
+    axs[0].set_ylabel("Bias (m)")
+    axs[1].set_ylabel("RMSE (m)")
+    axs[0].legend()
+    for ax in axs:
+        ax.grid(alpha=0.3)
+    fig.suptitle("Monthly altimeter Hs skill (common points)", fontweight="bold")
+    fig.savefig(out / "altimetry_monthly.jpg", dpi=a.dpi)
+    plt.close(fig)
+
+    bd = a.bin_deg
+    ix = np.floor(common["lon"] / bd).astype(int)
+    iy = np.floor(common["lat"] / bd).astype(int)
+    gx = np.arange(ix.min(), ix.max() + 2) * bd
+    gy = np.arange(iy.min(), iy.max() + 2) * bd
+    x0, x1, y0, y1 = gx[0], gx[-1], gy[0], gy[-1]
+    ph = float(np.clip(6.0 * (y1 - y0) / max(x1 - x0, 1e-6), 2.5, 7.0))
+    fig, axes = plt.subplots(1, n, figsize=(6.0 * n + 1.0, ph + 1.0),
+                             constrained_layout=True, squeeze=False)
+    for r, lab in enumerate(labels):
+        d = (common[f"mod{r}"] - common["obs"]).values
+        s = np.zeros((len(gy) - 1, len(gx) - 1))
+        c = np.zeros_like(s)
+        np.add.at(s, (iy - iy.min(), ix - ix.min()), d)
+        np.add.at(c, (iy - iy.min(), ix - ix.min()), 1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            grid = np.where(c >= a.min_points, s / c, np.nan)
+        ax = axes[0, r]
+        sc = ax.pcolormesh(gx, gy, grid, cmap="RdBu_r", vmin=-0.8, vmax=0.8)
+        ax.set_xlim(x0, x1)
+        ax.set_ylim(y0, y1)
+        ax.set_aspect("equal")
+        ax.set_facecolor("0.9")
+        ax.set_title(lab, fontweight="bold")
+    fig.colorbar(sc, ax=list(axes[0]), shrink=0.85, extend="both").set_label(
+        "Mean model - satellite Hs (m)")
+    fig.suptitle(f"Mean Hs difference per {bd:g} deg box (>= {a.min_points} points)",
+                 fontweight="bold")
+    fig.savefig(out / "altimetry_bias_map.jpg", dpi=a.dpi)
+    plt.close(fig)
+    for f in ("altimetry_skill.csv", "altimetry_skill_monthly.csv",
+              "altimetry_scatter.jpg", "altimetry_by_hs.jpg",
+              "altimetry_monthly.jpg", "altimetry_bias_map.jpg"):
+        print(f"  Written: {out / f}")
+
+
+# =============================================================================
+# seaice: runs against NSIDC, from each run's compare_seaice
+# =============================================================================
+
+def _tile_frames(paths, labels, out_jpg, height):
+    """The frames side by side (each scaled to `height` px) with a title
+    band per panel."""
+    from PIL import Image, ImageDraw, ImageFont
+    ims = []
+    for f in paths:
+        im = Image.open(f).convert("RGB")
+        w = int(im.width * height / im.height)
+        ims.append(im.resize((w, height), Image.LANCZOS))
+    band = 40
+    W = sum(i.width for i in ims)
+    canvas = Image.new("RGB", (W, height + band), "white")
+    draw = ImageDraw.Draw(canvas)
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 24)
+    except OSError:
+        font = ImageFont.load_default()
+    x = 0
+    for im, lab in zip(ims, labels):
+        canvas.paste(im, (x, band))
+        draw.text((x + im.width // 2, band // 2), lab, fill="black",
+                  font=font, anchor="mm")
+        x += im.width
+    canvas.save(out_jpg, quality=88)
+
+
+def run_seaice(a):
+    """Sea-ice concentration of every run against NOAA/NSIDC on the days all
+    runs share, from each run's compare_seaice step (P{id}_compare_seaice:
+    stats/*.json, frames/, frames_diff/): extent, ice area, integrated
+    ice-edge error, bias and RMSE per run in one timeseries figure, summary
+    and monthly tables, and side-by-side GIFs of the daily maps and of the
+    model - NSIDC maps. Works for any mix of MICE and CICE runs."""
+    import json
+    import numpy as np
+    import pandas as pd
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    root, pids = Path(a.root), [str(p) for p in a.runs]
+    labels = a.labels or [f"M{p}" for p in pids]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    dirs = [_mdir(root, p) / f"P{p}" / f"P{p}_compare_seaice" for p in pids]
+    tabs = []
+    for p, d in zip(pids, dirs):
+        st = sorted((d / "stats").glob("seaice__*.json"))
+        if not st:
+            sys.exit(f"ERROR: no {d}/stats/seaice__*.json (run compare_seaice "
+                     f"for M{p} first)")
+        df = pd.DataFrame([json.loads(f.read_text()) for f in st])
+        df["date"] = pd.to_datetime(df["date"])
+        tabs.append(df.set_index("date").sort_index())
+        print(f"  M{p}: {len(df)} days, {df['date'].min().date()} .. "
+              f"{df['date'].max().date()}")
+    days = sorted(set.intersection(*(set(t_.index) for t_ in tabs)))
+    if a.start:
+        days = [d for d in days if d >= pd.Timestamp(a.start)]
+    if a.end:
+        days = [d for d in days if d <= pd.Timestamp(a.end)]
+    if not days:
+        sys.exit("ERROR: no day common to all runs")
+    print(f"  {len(days)} common days: {days[0].date()} .. {days[-1].date()}")
+    tabs = [t_.loc[days] for t_ in tabs]
+
+    rows, mrows = [], []
+    for p, lab, t_ in zip(pids, labels, tabs):
+        rows.append({"label": lab, "run": f"M{p}", "days": len(t_),
+                     "extent_model_1e3km2": t_["extent_model_km2"].mean() / 1e3,
+                     "extent_nsidc_1e3km2": t_["extent_obs_km2"].mean() / 1e3,
+                     "extent_err_1e3km2": (t_["extent_model_km2"] - t_["extent_obs_km2"]).mean() / 1e3,
+                     "iiee_1e3km2": t_["iiee_km2"].mean() / 1e3,
+                     "over_1e3km2": t_["over_km2"].mean() / 1e3,
+                     "under_1e3km2": t_["under_km2"].mean() / 1e3,
+                     "bias": t_["bias"].mean(), "rmse": t_["rmse"].mean()})
+        for mo, g in t_.groupby(t_.index.strftime("%Y-%m")):
+            mrows.append({"month": mo, "label": lab,
+                          "extent_err_1e3km2": (g["extent_model_km2"] - g["extent_obs_km2"]).mean() / 1e3,
+                          "iiee_1e3km2": g["iiee_km2"].mean() / 1e3,
+                          "bias": g["bias"].mean(), "rmse": g["rmse"].mean()})
+    tab, mon = pd.DataFrame(rows), pd.DataFrame(mrows)
+    tab.to_csv(out / "seaice_skill_summary.csv", index=False, float_format="%.4f")
+    mon.to_csv(out / "seaice_skill_monthly.csv", index=False, float_format="%.4f")
+    print("\nSea ice against NSIDC, mean over the common days "
+          "(areas in 1000 km2; bias/RMSE of concentration in the ice zone):")
+    print(tab.round(3).to_string(index=False))
+    print("\nPer month:")
+    print(mon.pivot(index="month", columns="label",
+                    values=["extent_err_1e3km2", "iiee_1e3km2", "bias", "rmse"])
+          .round(3).to_string())
+
+    colors = plt.get_cmap("tab10").colors
+    fig, axs = plt.subplots(4, 1, figsize=(12, 11), sharex=True,
+                            constrained_layout=True)
+    axs[0].plot(days, tabs[0]["extent_obs_km2"] / 1e3, "k--", lw=1.6,
+                label="NSIDC")
+    for r, (lab, t_) in enumerate(zip(labels, tabs)):
+        c = colors[r % 10]
+        axs[0].plot(days, t_["extent_model_km2"] / 1e3, color=c, label=lab)
+        axs[1].plot(days, t_["iiee_km2"] / 1e3, color=c, label=lab)
+        axs[2].plot(days, t_["bias"], color=c, label=lab)
+        axs[3].plot(days, t_["rmse"], color=c, label=lab)
+    axs[2].axhline(0, color="k", lw=0.6)
+    for ax, yl in zip(axs, ("Ice extent (1000 km²)", "Ice-edge error IIEE (1000 km²)",
+                            "Concentration bias", "Concentration RMSE")):
+        ax.set_ylabel(yl)
+        ax.grid(alpha=0.3)
+        ax.legend(loc="upper left", fontsize=9)
+    fig.suptitle("Sea ice against NOAA/NSIDC (25 km), cells covered by the mesh",
+                 fontweight="bold")
+    fig.savefig(out / "seaice_timeseries.jpg", dpi=a.dpi)
+    plt.close(fig)
+    print(f"\n  Written: {out / 'seaice_timeseries.jpg'}")
+
+    for sub, stem, name in (("frames", "seaice__", "seaice_comparison"),
+                            ("frames_diff", "seaice_diff__", "seaice_diff_comparison")):
+        fdir = out / f"{name}_frames"
+        fdir.mkdir(exist_ok=True)
+        made = []
+        for d in days[::max(1, a.frame_every_days)]:
+            src = [dd / sub / f"{stem}{d:%Y%m%d}.jpg" for dd in dirs]
+            if not all(s.exists() for s in src):
+                continue
+            f = fdir / f"{d:%Y%m%d}.jpg"
+            if not f.exists():
+                _tile_frames(src, labels, f, a.frame_height)
+            made.append(f)
+        if made:
+            _assemble_limited(made, out / f"{name}.gif", a.fps, a.max_mb)
+        else:
+            print(f"  no {sub}/ frames common to all runs; {name}.gif skipped")
+
+
+# =============================================================================
 # fixmaps
 # =============================================================================
 
@@ -1489,7 +2201,8 @@ def run_boundary(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("maps", "timeseries", "sst", "fixmaps", "argo", "boundary"):
+    for name in ("maps", "timeseries", "sst", "waves", "altimetry", "seaice",
+                 "fixmaps", "argo", "boundary"):
         p = sub.add_parser(name)
         p.add_argument("--root", required=True,
                        help="folder holding the M{id} projects")
@@ -1498,7 +2211,8 @@ def main(argv=None):
         p.add_argument("--labels", nargs="+",
                        help="one label per run (default M{id})")
         p.add_argument("--out", required=True, help="output folder")
-        if name in ("maps", "timeseries", "sst", "boundary"):
+        if name in ("maps", "timeseries", "sst", "waves", "altimetry", "seaice",
+                    "boundary"):
             p.add_argument("--start", help="YYYY-MM-DD (default: whole run)")
             p.add_argument("--end", help="YYYY-MM-DD, inclusive")
     m = sub.choices["maps"]
@@ -1556,6 +2270,26 @@ def main(argv=None):
     s.add_argument("--workers", type=int, default=8)
     s.add_argument("--dpi", type=int, default=110)
     s.add_argument("--fps", type=int, default=4)
+    w = sub.choices["waves"]
+    w.add_argument("--wave-vars", nargs="+", default=["hs", "tm01", "dm"],
+                   choices=sorted(WAVE_TS), help="variables (default all three)")
+    w.add_argument("--resample", default="1h",
+                   help="interval for the skill metrics")
+    al = sub.choices["altimetry"]
+    al.add_argument("--bin-deg", type=float, default=0.5,
+                    help="box size of the mean-difference maps (deg)")
+    al.add_argument("--min-points", type=int, default=20,
+                    help="points a box needs in the mean-difference maps")
+    al.add_argument("--dpi", type=int, default=150)
+    si = sub.choices["seaice"]
+    si.add_argument("--frame-every-days", type=int, default=1,
+                    help="one tiled frame every N days")
+    si.add_argument("--frame-height", type=int, default=700,
+                    help="height of each run's panel in the tiled frames (px)")
+    si.add_argument("--max-mb", type=float, default=25.0,
+                    help="largest GIF size: frames are thinned evenly to fit")
+    si.add_argument("--fps", type=int, default=4)
+    si.add_argument("--dpi", type=int, default=140)
     f = sub.choices["fixmaps"]
     f.add_argument("--panel-width", type=float, default=7.0,
                    help="width of one panel (inches)")
@@ -1590,6 +2324,7 @@ def main(argv=None):
                 ap.error(f"--legend {r}: use VAR=POSITION, e.g. 'temp=lower left'")
             a.legend_loc[k] = v
     {"maps": run_maps, "timeseries": run_timeseries, "sst": run_sst,
+     "waves": run_waves, "altimetry": run_altimetry, "seaice": run_seaice,
      "fixmaps": run_fixmaps, "argo": run_argo,
      "boundary": run_boundary}[a.cmd](a)
 

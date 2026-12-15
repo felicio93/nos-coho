@@ -485,6 +485,23 @@ sbatch -M c6 -A nos-surge -N 1 -t 06:00:00 -J cmpsst -o $R/compare/cmpsst_%j.out
 sbatch -M c6 -A nos-surge -N 1 -t 12:00:00 -J cmpmaps -o $R/compare/cmpmaps_%j.out --wrap \
   "cd $WF && $PY utils/compare_runs.py maps --root $R --runs 10 13 --labels SCHISM 'UFS SCHISM' --out $O/maps --vars all --every-hours 24 --max-mb 20 --workers 24"
 ```
+The wave runs (M11 SCHISM+WWM, M14 UFS SCHISM+WW3) add wave stations and
+satellite wave heights, after their `wave_skill` and `collocate_altimetry`
+steps:
+```bash
+O=$R/compare/M11_M14; mkdir -p $O
+$PY utils/compare_runs.py waves     --root $R --runs 11 14 --labels "SCHISM+WWM" "UFS SCHISM+WW3" --out $O
+$PY utils/compare_runs.py altimetry --root $R --runs 11 14 --labels "SCHISM+WWM" "UFS SCHISM+WW3" --out $O
+```
+The ice runs (M12 SCHISM+MICE, M15 UFS SCHISM+CICE) compare through their
+`compare_seaice` results, over the days both have:
+```bash
+$PY utils/compare_runs.py seaice --root $R --runs 12 15 --labels "SCHISM+MICE" "UFS SCHISM+CICE" --out $R/compare/M12_M15
+```
+`maps --vars all --runs 12 15` draws the ice fields side by side as well
+(MICE from `out2d`, CICE from its daily history on the mesh).
+`maps --vars all` on M11 and M14 also draws the wave fields side by side
+(WWM from `out2d`, WW3 from its `*.out_grd.ww3.nc`).
 `timeseries` and `argo` need the runs' postprocessing (`station_skill`,
 `collocate_argo`) done. `maps` reads both standalone (new I/O) and UFS (old
 I/O) outputs; a killed or timed-out `maps` job resumes where it stopped when
