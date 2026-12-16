@@ -28,6 +28,12 @@ lat_max:  65.5
 # implemented but not yet validated against real HYCOM data (experimental).
 lon_reference: "180"
 
+# HYCOM ESPC-D-V02 (2024-08-10 on) is tidally forced. daily_mean: HYCOM's
+# detided daily means (default; keeps tides out of elev2D/uv3D, which get
+# tides from bctides.in). snapshot: the 12 UTC instants (tides included and
+# aliased by the daily sampling; only for comparison with older runs).
+hycom_espc_source: daily_mean
+
 # -----------------------------------------------------------------------------
 # Debug plotting options (used by the plot_hycom step).
 # -----------------------------------------------------------------------------

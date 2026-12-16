@@ -11,6 +11,17 @@ Handles the FULL HYCOM server layout (2010 -> present):
   * GOFS 3.1 Analysis    (GLBy0.08/expt_93.0)     2018-12-04 -> 2024-09-04
   * ESPC-D-V02           (ESPC-D-V02/{ssh,t3z,s3z,u3z,v3z}/YYYY)  2024-08-10 -> present
 
+ESPC-D-V02 is tidally forced (8 tides + atmospheric pressure), unlike GOFS
+3.1. Its instantaneous fields therefore contain the tides: one snapshot per
+day aliases them (M2 -> 14.8 d, O1 -> 14.2 d, K1 -> ~1 yr, S2 -> constant)
+and, with tides from TPXO in bctides.in (iettype/ifltype 5), counts them
+twice. By default (hycom_espc_source: daily_mean) the ESPC days come from
+HYCOM's detided daily means (data/daily_netcdf/YYYY/..._YYYYMMDD12_M0000_*.nc,
+"time: mean", centred on 12 UTC); "snapshot" keeps the old 12 UTC analysis
+instants (data/archive/YYYY/..._t0000_*.nc). The choice is recorded in
+raw/hycom/ESPC_SOURCE; a raw folder holding the other kind keeps its kind
+(with a warning) until it is moved aside.
+
 For TS and UV, both variables are fetched and merged into a single
 ts_YYYYMMDD.nc / uv_YYYYMMDD.nc so that the aggregate step and the SCHISM
 Fortran tools see an identical format regardless of epoch.
@@ -73,6 +84,12 @@ HYCOM_EPOCHS = [
 
 ESPC_ARCHIVE_PREFIX = "US058GCOM-OPSnce.espc-d-031-hycom_fcst_glby008"
 
+# "daily_mean" (detided daily means, default) or "snapshot" (archive
+# instants, tides included); set from hycom_espc_source by run_download.
+ESPC_SOURCE = "daily_mean"
+ESPC_KINDS = {"daily_mean": ("daily_netcdf", "M0000"),
+              "snapshot":   ("archive", "t0000")}
+
 ESPC_ARCHIVE_VAR = {
     "ssh": ("ssh",  "surf_el"),
     "ts":  [("t3z", "water_temp"), ("s3z", "salinity")],
@@ -89,16 +106,17 @@ def select_epoch(date_flat: str) -> dict:
 
 def source_urls(epoch: dict, product: str, year: int, date_flat: str = ""):
     if epoch["kind"] == "espc_archive":
-        base   = epoch["base"]
+        folder, tag = ESPC_KINDS[ESPC_SOURCE]
+        base   = epoch["base"].rsplit("/", 1)[0] + "/" + folder
         prefix = ESPC_ARCHIVE_PREFIX
         if product == "ssh":
             var_suffix, variables = ESPC_ARCHIVE_VAR["ssh"]
-            fname = f"{prefix}_{date_flat}12_t0000_{var_suffix}.nc"
+            fname = f"{prefix}_{date_flat}12_{tag}_{var_suffix}.nc"
             return [(f"{base}/{year}/{fname}", variables)]
         pieces = ESPC_ARCHIVE_VAR[product]
         result = []
         for var_suffix, variables in pieces:
-            fname = f"{prefix}_{date_flat}12_t0000_{var_suffix}.nc"
+            fname = f"{prefix}_{date_flat}12_{tag}_{var_suffix}.nc"
             result.append((f"{base}/{year}/{fname}", variables))
         return result
     else:
@@ -724,6 +742,29 @@ def run_download(cfg: dict):
     for d in [ssh_dir, ts_dir, uv_dir, tmp_dir]:
         d.mkdir(parents=True, exist_ok=True)
 
+    global ESPC_SOURCE
+    ESPC_SOURCE = str(cfg.get("hycom_espc_source") or "daily_mean")
+    if ESPC_SOURCE not in ESPC_KINDS:
+        sys.exit(f"ERROR: hycom_espc_source {ESPC_SOURCE!r}: use one of "
+                 f"{', '.join(ESPC_KINDS)}")
+    uses_espc = select_epoch(download_end.strftime("%Y%m%d"))["kind"] == \
+        "espc_archive"
+    marker = raw_dir / "ESPC_SOURCE"
+    if uses_espc:
+        have = marker.read_text().strip() if marker.exists() else None
+        old_espc = (have is None and any(
+            p.name >= "ssh_20240810" for p in ssh_dir.glob("ssh_*.nc")))
+        folder_kind = have or ("snapshot" if old_espc else None)
+        if folder_kind and folder_kind != ESPC_SOURCE:
+            print(f"  WARNING: {raw_dir} already holds ESPC-D-V02 files of "
+                  f"kind '{folder_kind}' (hycom_espc_source asks for "
+                  f"'{ESPC_SOURCE}'). Missing days are fetched as "
+                  f"'{folder_kind}' so the folder stays consistent. To switch, "
+                  f"move {raw_dir} aside (e.g. to raw/hycom_espc_{folder_kind}) "
+                  f"and run download_hycom and the HYCOM-derived steps again.")
+            ESPC_SOURCE = folder_kind
+        marker.write_text(ESPC_SOURCE + "\n")
+
     _DEBUG = DebugLog(project_dir / f"M{pid}" / "logs", "download_hycom")
 
     print(f"\n{'='*60}")
@@ -731,6 +772,8 @@ def run_download(cfg: dict):
     print(f"  (+{STACK_PAD_DAYS}-day pad -> through {download_end})")
     print(f"  Domain: lon [{lon_min}, {lon_max}]  lat [{lat_min}, {lat_max}]")
     print(f"  Lon reference: {lon_ref}")
+    print(f"  ESPC-D-V02:    {ESPC_SOURCE} "
+          f"({'detided daily means' if ESPC_SOURCE == 'daily_mean' else '12 UTC instants, tides included'})")
     print(f"  Raw output:    {raw_dir}")
     print(f"  Debug trace:   {_DEBUG.path}")
     print(f"{'='*60}\n")
