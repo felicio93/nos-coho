@@ -13,6 +13,9 @@ old I/O schout of UFS runs) on the same area, e.g. the 2D Norton Sound runs M31-
                 run's postprocess.yaml (3D ones at their layer, e.g. surface
                 temperature), with its colour range unless --range is given.
                 --vars all: every plot_outputs_vars entry (as plot_outputs).
+                --highlight VAR=THRESHOLD marks nodes above the value in
+                magenta with their count and maximum (default: ice thickness
+                iceTracer_1 above 10 m).
                 Wave fields (sigWaveHeight, meanWavePeriod, meanWaveDirection,
                 peakPeriod) of a UFS SCHISM+WW3 run are read from WW3's
                 *.out_grd.ww3.nc (same node order as the hgrid); with --vars
@@ -323,6 +326,11 @@ WW3_FIELD = {
     "meanWaveDirection":   ("THM", "deg"),
     "peakPeriod":          ("FP0", "inv"),
 }
+# Values above which nodes are marked (magenta) in maps, to make unrealistic
+# values visible beyond the colour range (--highlight VAR=THRESHOLD, or none).
+# Cell-mean sea-ice thickness above 10 m is not real ice (M15 "ice factory").
+HIGHLIGHT_DEFAULTS = {"iceTracer_1": 10.0}
+
 # Colour ranges used when the first run's postprocess.yaml has no entry for
 # a wave field (e.g. a WW3 run listed first).
 WAVE_MAP_DEFAULTS = {
@@ -521,6 +529,20 @@ def _draw_frame(task, labels, extents, specs, dpi):
             pcm = ax.tripcolor(tri, vals[:len(m["x"])], shading="flat",
                                cmap=sp["cmap"], vmin=vmin, vmax=vmax,
                                rasterized=True)
+            thr = sp.get("highlight")
+            if thr is not None:
+                v = vals[:len(m["x"])]
+                inb = ((m["x"] >= x0) & (m["x"] <= x1)
+                       & (m["y"] >= y0) & (m["y"] <= y1))
+                hit = np.flatnonzero(inb & (v > thr))
+                if hit.size:
+                    ax.scatter(m["x"][hit], m["y"][hit], s=16, c="magenta",
+                               edgecolors="k", linewidths=0.3, zorder=6)
+                vmx = np.nanmax(np.where(inb, v, np.nan)) if inb.any() else np.nan
+                ax.text(0.01, 0.01, f"{hit.size} nodes > {thr:g} (magenta), "
+                        f"max {vmx:.1f}", transform=ax.transAxes, fontsize=8,
+                        va="bottom", zorder=7,
+                        bbox=dict(fc="white", ec="0.4", alpha=0.85, pad=2))
         else:
             ax.text(0.5, 0.5, f"{var} not in output", ha="center",
                     transform=ax.transAxes)
@@ -588,6 +610,20 @@ def run_maps(a):
     extents = _extents([{"x": m[0], "y": m[1]} for m in meshes], zooms, pad)
     specs = _var_specs(a.vars or list(MAP_VARS), pp, a)
     _W["ww3"] = [_ww3_index(root, p) for p in pids]
+    hl = dict(HIGHLIGHT_DEFAULTS)
+    for h in a.highlight or []:
+        if h.lower() == "none":
+            hl = {}
+            continue
+        k, _, v = h.partition("=")
+        try:
+            hl[k] = float(v)
+        except ValueError:
+            sys.exit(f"ERROR: --highlight {h}: use VAR=THRESHOLD or none")
+    for v, thr in hl.items():
+        if v in specs:
+            specs[v]["highlight"] = thr
+            print(f"  {v}: nodes above {thr:g} marked in magenta")
     _W["cice"] = [_cice_setup(root, p, m[0], m[1]) for p, m in zip(pids, meshes)]
     for p, c in zip(pids, _W["cice"]):
         if c:
@@ -2224,6 +2260,10 @@ def main(argv=None):
                    help="colour range overrides, NAME=LO,HI")
     m.add_argument("--max-mb", type=float, default=None,
                    help="largest GIF size: frames are thinned evenly to fit")
+    m.add_argument("--highlight", nargs="+",
+                   help="mark nodes above a value in magenta, VAR=THRESHOLD "
+                        "(default iceTracer_1=10, ice thicker than 10 m); "
+                        "'none' turns the default off")
     m.add_argument("--every-hours", type=int, default=None,
                    help="frame cadence (default plot_outputs_every_hours)")
     m.add_argument("--elev-lim", type=float, default=1.5,
