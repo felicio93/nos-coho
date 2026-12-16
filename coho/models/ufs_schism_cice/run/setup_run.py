@@ -6,6 +6,8 @@ Phase 4, step "setup_run" for UFS-SCHISM+CICE.
 The UFS-SCHISM run directory (ufs_schism/run/setup_run.py) with
 executables.ufs_schism_cice, plus:
   cice_grid/         -> fix/cice/ (grid, kmt, bathymetry, ESMF mesh)
+  cice_cover.gr3     -> fix/cice_cover.gr3 (made from the CICE kmt if
+                     missing): where SCHISM keeps T >= Tf(S)
   ice_in             -> I{ID}_{group}/ice_in (gen_ice_in)
   history/           CICE history output (iceh.*.nc)
   RESTART/           also holds the CICE restarts (iced.<date>.nc); the
@@ -20,7 +22,9 @@ from pathlib import Path
 from coho.models.ufs_schism.run.setup_run import _link, run_setup_run \
     as _ufs_setup_run
 from coho.models.ufs_schism.run.setup_run import FIX_LINKS  # noqa: F401
-from coho.models.ufs_schism_cice.preprocess.gen_cice_grid import PRODUCTS
+from coho.models.ufs_schism_cice.preprocess.gen_cice_grid import (
+    COVER_FILE, PRODUCTS, write_cice_cover,
+)
 
 
 def _datm_precip_ok(rdir: Path) -> bool:
@@ -57,6 +61,12 @@ class CiceExtra:
                   f"{', '.join(missing)} (run gen_cice_grid, --phase setup)")
             return False
         _link(cdir, rdir / "cice_grid")
+        # node mask for the schism_freezing_floor patch (made here for
+        # projects whose CICE grid predates it)
+        cover = mdir / "fix" / COVER_FILE
+        if not cover.exists() and not write_cice_cover(cfg):
+            return False
+        _link(cover, rdir / COVER_FILE)
         if not (idir / "gen_ice_in.done").exists():
             print(f"  ERROR {group_id}: 'gen_ice_in' has not completed "
                   f"(missing {idir / 'gen_ice_in.done'}).")

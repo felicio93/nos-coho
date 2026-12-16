@@ -68,6 +68,58 @@ def cice_dir(cfg: dict) -> Path:
     return model_dir(cfg) / "fix" / "cice"
 
 
+# fix/cice_cover.gr3: 1 at hgrid nodes inside a CICE ocean cell (kmt 1), 0
+# elsewhere. Read by SCHISM with the schism_freezing_floor patch: where no ice
+# model is above the water, SCHISM keeps T >= Tf(S), so that supercooled
+# coastal water cannot feed CICE's coastal frzmlt next door (the M15 "ice
+# factory"); under CICE ocean cells SCHISM may still go below Tf, which is the
+# freezing signal CICE turns into new ice.
+COVER_FILE = "cice_cover.gr3"
+
+
+def write_cice_cover(cfg: dict) -> bool:
+    """Write fix/cice_cover.gr3 from fix/hgrid.ll and the CICE grid / kmt in
+    fix/cice/ (each node takes the kmt of the CICE cell that contains it)."""
+    import numpy as np
+    import netCDF4
+    mdir = model_dir(cfg)
+    hg, cdir = mdir / "fix" / "hgrid.ll", cice_dir(cfg)
+    for f in (hg, cdir / "grid_cice.nc", cdir / "kmt_cice.nc"):
+        if not f.exists():
+            print(f"ERROR: {f} not found; cannot write {COVER_FILE}.")
+            return False
+    with netCDF4.Dataset(str(cdir / "grid_cice.nc")) as nc:
+        tlon = np.rad2deg(np.asarray(nc["tlon"][:], dtype="f8"))
+        tlat = np.rad2deg(np.asarray(nc["tlat"][:], dtype="f8"))
+    with netCDF4.Dataset(str(cdir / "kmt_cice.nc")) as nc:
+        kmt = np.asarray(nc["kmt"][:], dtype="f8")
+    ny, nx = tlon.shape
+    dlon, dlat = tlon[0, 1] - tlon[0, 0], tlat[1, 0] - tlat[0, 0]
+    lon0, lat0 = tlon[0, 0] - dlon / 2, tlat[0, 0] - dlat / 2
+    lines = hg.read_text().splitlines()
+    ne, nn = (int(v) for v in lines[1].split()[:2])
+    xy = np.array([ln.split()[1:3] for ln in lines[2:2 + nn]], dtype="f8")
+    i = np.floor(((xy[:, 0] - lon0) % 360.0) / dlon).astype(np.int64)
+    j = np.floor((xy[:, 1] - lat0) / dlat).astype(np.int64)
+    inside = (i >= 0) & (i < nx) & (j >= 0) & (j < ny)
+    cover = np.zeros(nn, dtype=np.int8)
+    cover[inside] = kmt[j[inside], i[inside]] > 0.5
+    out = mdir / "fix" / COVER_FILE
+    tmp = out.with_suffix(".gr3.tmp")
+    with open(tmp, "w") as f:
+        f.write("cice_cover: 1 = node under a CICE ocean cell (kmt of "
+                "gen_cice_grid), 0 = no ice model above the water\n")
+        f.write(f"{ne} {nn}\n")
+        f.writelines(f"{k + 1} {xy[k, 0]:.10f} {xy[k, 1]:.10f} {cover[k]}\n"
+                     for k in range(nn))
+        f.write("\n".join(lines[2 + nn:2 + nn + ne]) + "\n")
+    tmp.replace(out)
+    print(f"  Written: {out}: {int(cover.sum())} of {nn} nodes under a CICE "
+          f"ocean cell, {int(nn - cover.sum())} with no ice model above "
+          f"(SCHISM keeps T >= Tf there)")
+    return True
+
+
 # =============================================================================
 # Mesh
 # =============================================================================
@@ -396,7 +448,7 @@ def run_gen_cice_grid(cfg: dict) -> bool:
         print(f"  WARNING: cice_grid.png not made: {exc}")
     sentinel.write_text(f"nx {g['nx']}\nny {g['ny']}\n")
     print(f"  Written: {', '.join(PRODUCTS)} in {out}")
-    return True
+    return write_cice_cover(cfg)
 
 
 def submit_gen_cice_grid(cfg: dict, config_dir: Path) -> str:
