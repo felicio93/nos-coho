@@ -1379,6 +1379,7 @@ allocation, else the node's available memory) and prints the number it
 uses; on Gaea C6 (384 GB) that is about 28 workers for two runs of that
 mesh.
 | `make_variant.py` | a variant project from a base: same model with other boundary flags, or (`--model`) another model on the same mesh and inputs; see [Variant projects](#variant-projects-sharing-inputs) |
+| `renew_hycom_inputs.py --root $R --new NN [--from MM]` | right after `make_variant`: gives the variant its own HYCOM-derived inputs instead of the base's links (own `raw/hycom/`; HYCOM stacks, `hotstart.nc`, open-boundary `*.th.nc`, `*_nu.nc` and their sentinels removed so `--phase all` makes them again), or with `--from MM` takes them from project MM (links; `hotstart.nc` copied). Used to rebuild M10-M15 as M20-M25 with the detided ESPC daily means (`hycom_espc_source`) |
 | `refresh_monitors.py <project dir>` | re-render `auto_hotstart.py` in every run folder without `run.done` from the current template, keeping each folder's settings (previous file kept as `auto_hotstart.py.prev`); a running monitor keeps its code, the next group uses the new one |
 | `merge_source_nc.py` | merge `source.nc` files (e.g. GloFAS rivers of `gen_source` plus a USGS gauge); run after `gen_source`, before `setup_run` |
 | `check_config_templates.py` | consistency checks of `templates/` |
