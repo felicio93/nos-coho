@@ -2,14 +2,16 @@ diff --git a/src/Core/schism_glbl.F90 b/src/Core/schism_glbl.F90
 index 9e18c408..b98a13c8 100644
 --- a/src/Core/schism_glbl.F90
 +++ b/src/Core/schism_glbl.F90
-@@ -475,6 +475,10 @@ module schism_glbl
+@@ -475,6 +475,12 @@ module schism_glbl
    integer,save,allocatable :: itier_nd(:,:) !multi-tier neighborhood; used in Kriging
    real(rkind),save,allocatable :: akrmat_nd(:,:,:)         ! Kriging matrix
    real(rkind),save,allocatable :: albedo(:)         ! albedo(npa)
 +  ! nos-coho patch (schism_freezing_floor): tf_floor_e(nea) .true. where the
-+  ! element has no CICE ocean cell above it (cice_cover.gr3); there the
-+  ! temperature is kept >= the freezing point of its salinity
++  ! element has no CICE ocean cell above it (cice_cover.gr3); there, and
++  ! wherever S < tf_floor_smax, the temperature is kept >= the freezing
++  ! point of its salinity
 +  logical,save,allocatable :: tf_floor_e(:)
++  real(rkind),save :: tf_floor_smax=10.d0
    real(rkind),save,allocatable :: z_r(:)         ! z-cor. used in ts.ic
    real(rkind),save,allocatable :: tem1(:)         ! T profile in ts.ic
    real(rkind),save,allocatable :: sal1(:)         ! S profile in ts.ic
@@ -17,7 +19,7 @@ diff --git a/src/Hydro/schism_init.F90 b/src/Hydro/schism_init.F90
 index aa61c284..569917cb 100644
 --- a/src/Hydro/schism_init.F90
 +++ b/src/Hydro/schism_init.F90
-@@ -3667,6 +3667,37 @@
+@@ -3667,6 +3667,55 @@
          do i=1,np_global
            if(ipgl(i)%rank==myrank) iwater_type(ipgl(i)%id)=buf3(i) 
          enddo !i
@@ -52,6 +54,24 @@ index aa61c284..569917cb 100644
 +          enddo !i
 +          if(myrank==0) write(16,*)'cice_cover.gr3: T >= Tf(S) where no CICE ocean cell'
 +        endif !lexist
++
++!       Fresh and brackish water (S < tf_floor_smax, default 10; an optional
++!       tf_floor_smax.in holding one number overrides it) is kept >= Tf(S)
++!       everywhere: SCHISM only clamps at tempmin, so fresh water could sit
++!       up to 2 K below its freezing point, and CICE's coastal frzmlt turns
++!       that into frazil at its cap every coupling step (river mouths,
++!       shallow fresh pools). Sea water is untouched: its supercooling is
++!       the freezing signal CICE needs.
++        inquire(file=in_dir(1:len_in_dir)//'tf_floor_smax.in',exist=lexist)
++        if(lexist) then
++          if(myrank==0) then
++            open(32,file=in_dir(1:len_in_dir)//'tf_floor_smax.in',status='old')
++            read(32,*) tf_floor_smax
++            close(32)
++          endif !myrank
++          call mpi_bcast(tf_floor_smax,1,rtype,0,comm,istat)
++        endif !lexist
++        if(myrank==0) write(16,*)'freezing floor: T >= Tf(S) where S <',tf_floor_smax
        endif !ihconsv/
     
  !...  Turbulence closure options
@@ -64,10 +84,10 @@ index fc27c855..09e03271 100644
            if(ihconsv/=0) tr_el(1,k,i)=max(tempmin,min(tempmax,tr_el(1,k,i)))
            if(isconsv/=0) tr_el(2,k,i)=max(saltmin,min(saltmax,tr_el(2,k,i)))
 +          !nos-coho patch (schism_freezing_floor): no supercooling where no
-+          !ice model is above the water (tf_floor_e, from cice_cover.gr3)
++          !ice model is above the water, or in fresh/brackish water
 +          if(ihconsv/=0) then
-+            if(tf_floor_e(i)) tr_el(1,k,i)=max(tr_el(1,k,i), &
-+     &tr_el(2,k,i)/(-18.48d0+0.01848d0*tr_el(2,k,i)))
++            if(tf_floor_e(i).or.tr_el(2,k,i)<tf_floor_smax) tr_el(1,k,i)= &
++     &max(tr_el(1,k,i),tr_el(2,k,i)/(-18.48d0+0.01848d0*tr_el(2,k,i)))
 +          endif
  
  !#ifdef USE_SED
