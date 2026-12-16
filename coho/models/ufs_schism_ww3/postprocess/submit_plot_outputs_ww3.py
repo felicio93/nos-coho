@@ -51,6 +51,16 @@ def _on_cadence_path(nc_path_str: str,
 # Launcher
 # =============================================================================
 
+def _scale_walltime(walltime: str, factor: int) -> str:
+    """HH:MM:SS (or MM:SS) times factor: the per-file walltime for a task
+    that renders `factor` files."""
+    parts = [int(x) for x in str(walltime).split(":")]
+    while len(parts) < 3:
+        parts.insert(0, 0)
+    secs = (parts[0] * 3600 + parts[1] * 60 + parts[2]) * max(1, int(factor))
+    return f"{secs // 3600:02d}:{secs % 3600 // 60:02d}:{secs % 60:02d}"
+
+
 def submit_plot_outputs_ww3(cfg: dict,
                              config_dir: Path) -> str:
     """Submit the two-stage WW3 field plot pipeline."""
@@ -86,10 +96,15 @@ def submit_plot_outputs_ww3(cfg: dict,
               f"postprocess.yaml.")
         return ""
 
-    ntasks   = len(all_files)
     slurm    = cfg.get("slurm", {})
     throttle = str(slurm.get(
         "plot_outputs_ww3_array_throttle", 20))
+    # SLURM caps the size of a job array (MaxArraySize, 1001 on Gaea C6):
+    # a year of 6-hourly files is 1460. Each task takes a block of
+    # consecutive files so that the array stays at or below max_tasks.
+    max_tasks = int(slurm.get("plot_outputs_ww3_max_array_tasks", 1000))
+    per_task  = -(-len(all_files) // max_tasks)          # ceil
+    ntasks    = -(-len(all_files) // per_task)
 
     # Write manifest
     manifest = logdir / "plot_outputs_ww3.manifest"
@@ -142,13 +157,15 @@ def submit_plot_outputs_ww3(cfg: dict,
         "ARRAY_THROTTLE": throttle,
         "MEM":            slurm.get(
             "plot_outputs_ww3_mem", "32G"),
-        "WALLTIME":       slurm.get(
-            "plot_outputs_ww3_walltime", "00:30:00"),
+        "WALLTIME":       _scale_walltime(slurm.get(
+            "plot_outputs_ww3_walltime", "00:30:00"), per_task),
         "MANIFEST":       str(manifest),
+        "FILES_PER_TASK": str(per_task),
     })
     print(f"  Submitting plot_outputs_ww3 array: "
-          f"{ntasks} file(s) at every {every_hours}h "
-          f"cadence  throttle={throttle}")
+          f"{len(all_files)} file(s) at every {every_hours}h "
+          f"cadence in {ntasks} task(s) of up to {per_task} file(s)  "
+          f"throttle={throttle}")
     out1 = submitter.render_and_submit(
         "plot_outputs_ww3_frames.sbatch", stage1,
         logdir / "plot_outputs_ww3_frames.sbatch")

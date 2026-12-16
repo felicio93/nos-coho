@@ -37,8 +37,13 @@ build:
       # patch makes it use Faxa_snow (DATM SRATE_surface, ERA5 snowfall):
       # rain = total - snow. Kept in coho/build/patches; applied to this
       # checkout only (own source name), reverted before each update.
+      # schism_freezing_floor: SCHISM keeps temperature >= the freezing point
+      # of its salinity (not only >= tempmin = -2 C); without it, coastal
+      # water under CICE land cells supercools and CICE turns it into ice
+      # without limit (M15 "ice factory", up to 113 m by April).
       patches:
         - {dir: CICE-interface/CICE, file: cice_coastal_snow.patch}
+        - {dir: SCHISM-interface/SCHISM, file: schism_freezing_floor.patch}
 
   targets:
     # DATM + SCHISM + CICE (app CSTLSC).
