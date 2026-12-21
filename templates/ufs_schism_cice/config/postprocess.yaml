@@ -135,6 +135,28 @@ compare_seaice_dpi:  150
 compare_seaice_cmap: Blues_r   # model and NSIDC panels (the difference uses RdBu_r)
 
 # =============================================================================
+# download_icesat2 / collocate_icesat2 — model sea-ice freeboard vs ICESat-2
+# =============================================================================
+# download_icesat2 (DTN; NASA Earthdata Login in ~/.netrc, machine
+# urs.earthdata.nasa.gov) streams the ICESat-2 ATL10 v007 granules over the
+# domain box (domain.yaml) and averages the freeboard segments in along-track
+# bins per beam. collocate_icesat2 compares the model's total freeboard of the
+# ice floes (ice + snow above sea level, from the cell-mean ice and snow
+# volumes / concentration) with the bins. ATL10 covers only ice above 50 %
+# concentration and >= 25 km from the coast (pack ice).
+# Outputs in P{ID}/P{ID}_collocate_icesat2/: collocated_fb.nc, skill CSVs,
+# scatter, monthly skill and maps.
+icesat2_obs_dir: null           # null = M{ID}/obs/icesat2; set one shared folder for several runs
+icesat2_start: null             # null = start_date
+icesat2_end:   null             # null = end_date
+icesat2_bin_m: 5000             # along-track bin length (m)
+icesat2_max_quality: 3          # ATL10 beam_fb_quality_flag kept: 1 (best) .. this value (5 = poor)
+icesat2_strong_only: false      # true = strong beams only
+icesat2_min_segments: 5         # bins with fewer segments are dropped
+icesat2_n_nearest: 3            # model nodes/cells per bin (inverse-distance weighted)
+icesat2_dpi: 150
+
+# =============================================================================
 # Frame retention
 # =============================================================================
 # true  = keep individual JPEG frames after building the GIF

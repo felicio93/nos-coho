@@ -227,6 +227,20 @@ parameter, outputs, known issues) are in the study note
   `compare_seaice_diff.gif` (model − NSIDC, each node showing its 25 km cell,
   in the `plot_outputs` style). Both steps run in `--phase postprocess` also when `steps.yaml` has
   no line for them (projects made before they existed); `false` skips them.
+- **Ice freeboard vs ICESat-2**: `download_icesat2` (DTN) streams the ICESat-2
+  ATL10 v007 along-track freeboard over the domain box (OCSTrack
+  `get_icesat2`; a free NASA Earthdata Login in `~/.netrc`) and averages it
+  in along-track bins (`icesat2_bin_m`, 5 km per beam), into
+  `icesat2_obs_dir` (default `M{ID}/obs/icesat2`; several runs can share one
+  folder). `collocate_icesat2` compares the model's total freeboard of the
+  floes (ice + snow above sea level, from `iceTracer_1/3` / `iceTracer_2`, or
+  CICE `hi`, `hs` / `aice`, with Icepack's densities) with the bins: one
+  SLURM task per run group, then the merge, skill CSVs, scatter, monthly
+  skill and maps in `P{ID}/P{ID}_collocate_icesat2/`. ATL10 only covers ice
+  above 50 % concentration and >= 25 km from the coast, so it tests the pack
+  ice. Unlike the concentration steps, these two run only when `steps.yaml`
+  has them (they need the login). `utils/compare_runs.py icesat2` compares
+  runs on their common bins.
 - **Outputs** (scribe I/O, `out2d`): `iceTracer_1` (ice volume per area, m),
   `iceTracer_2` (concentration), `iceTracer_3` (snow, m), `iceVelocityX/Y`,
   `iceNetHeatFlux`, `iceFreshwaterFlux`, `iceTopTemperature`,
@@ -910,6 +924,7 @@ the interactive config steps that read their output (only when no `--only`).
 | `download_altimetry`, `collocate_altimetry`, `plot_altimetry` | DTN / SLURM / interactive | W, R |
 | `plot_outputs_ww3` | SLURM | R |
 | `download_seaice`, `compare_seaice` | DTN / SLURM (frames + GIF) | I |
+| `download_icesat2`, `collocate_icesat2` | DTN / SLURM (group array + merge) | I |
 
 ---
 
@@ -1076,6 +1091,11 @@ Configured in `postprocess.yaml`. All field plots overlay the 200 m and
    NSIDC; model - NSIDC), both 15 % ice edges, extent / area / IIEE / bias /
    RMSE (CSV + time series), GIFs, in `P{ID}/P{ID}_compare_seaice/`. Range:
    `compare_seaice_start/end`; on by default for the ice models.
+10. **`download_icesat2` -> `collocate_icesat2`** (I, C, `schism_wwm_mice`):
+   ICESat-2 ATL10 along-track total freeboard (NASA Earthdata Login) vs the
+   model's floe freeboard from its ice and snow volumes and concentration;
+   skill, scatter, monthly skill and maps in `P{ID}/P{ID}_collocate_icesat2/`.
+   Range: `icesat2_start/end`; runs only when listed in `steps.yaml`.
 
 ### `station.in` convention
 
@@ -1209,10 +1229,16 @@ types (except `combine_output.done`, `convert_ww3_sta.done` and the
 removed after the run) plus the `P{ID}` topic sentinels and the top-level
 `inspect_mesh.done`. Raw data and generated NetCDF are never deleted.
 
-HYCOM data quality: after each month the downloader scans for spatially
-constant fields; up to 3 consecutive corrupt days are replaced by linear
-interpolation (original kept as `*.nc.bad`, file marked
-`repaired_by_workflow`), more stops the workflow. A stale-data check guards
+HYCOM data quality: after each month the downloader scans every day for
+corrupt files: a spatially constant level, a column with a fill value above
+valid water, values outside a plausible range, or a number of water points
+at some level that differs by more than 1% from the month's other days of
+the same product (the land mask is fixed). Up to 3 consecutive corrupt days
+are replaced by linear interpolation (original kept as `*.nc.bad`, file
+marked `repaired_by_workflow`), more stops the workflow. Days that could not
+be downloaded are filled the same way by the preprocessing, so the download
+step only fails for gaps that cannot be filled (more than 3 days in a row,
+or no good day within 7 days on one side). A stale-data check guards
 against wrong-date HYCOM sources. The HYCOM-derived SCHISM inputs are
 checked separately by `plot_hycom_outputs` (constant or empty boundary files
 fail the step).
@@ -1333,8 +1359,9 @@ Found while running (Nov 2026):
 | `--only X` rejected | `X` belongs to another `--phase`; the message names it |
 | Change to `chain_hotstart` / executable ignored | delete `R{ID}_*/setup_run.done` and re-run `setup_run` |
 | `unreplaced placeholder` warning/error | a template key is missing from the Python substitutions; the message names the key |
-| Download phase stops with failures | re-run the download; valid files are skipped |
+| Download phase stops with failures | a gap that cannot be filled (the summary marks it): re-run the download; valid files are skipped |
 | HYCOM stale-data warning | re-download that month |
+| `gen_nudge` / `gen_3Dth` / `gen_hotstart` failed | the job log prints the utility's exit status, `fort.11` and the end of `fort.20`; a HYCOM day with holes or a changed land mask is caught by the download check |
 | Build target failed | `M{ID}/logs/build_<target>.out` / `.err`; fix and re-run `--phase build` (finished targets are skipped) |
 | `has local modifications` in the build step | the checkout under `build.source_root` is managed by the workflow; clean it or use another `source_root` |
 | Compile of `gen_*`/combiner crashes or the run job stops on `stack` | the utilities need `ulimit -s unlimited` (the templates set it) |

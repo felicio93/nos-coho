@@ -100,6 +100,8 @@ plot_outputs:    true   # Full-run field GIFs -> P{ID} (SLURM: parallel frames +
 compare_sst:     true   # Model vs satellite SST GIF -> P{ID} (needs download_sst first)
 download_seaice: true   # DTN: NOAA/NSIDC sea-ice concentration CDR (25 km, daily) -> M{ID}/obs/seaice_nsidc/
 compare_seaice:  true   # Model vs NSIDC ice concentration: maps, extent/area/IIEE/bias/RMSE -> P{ID}
+download_icesat2:  true   # DTN: ICESat-2 ATL10 along-track freeboard (NASA Earthdata Login in ~/.netrc) -> icesat2_obs_dir
+collocate_icesat2: true   # Model sea-ice freeboard vs ICESat-2: skill, scatter, monthly, maps -> P{ID}
 # waves (WWM):
 download_altimetry: true   # DTN: download CCI or CoastWatch satellite altimetry Hs
                             # CCI requires: export CCI_FTP_USER=... CCI_FTP_PASS=...

@@ -174,12 +174,15 @@ ENV_SPECS = {
         # ocstrack: Argo float collocation (download_argo,
         # collocate_argo). pip-only, no conda-forge package.
         # >=1.1: 1.0.1 fails on SCHISM output (expects a "node" dim).
-        "pip_packages": ["ocstrack>=1.1"],
+        # earthaccess + h5py: download_icesat2 (NASA Earthdata search and
+        # download, ATL10 HDF5). The ICESat-2 steps also need an OCSTrack
+        # release with ocstrack.Observation.get_icesat2.
+        "pip_packages": ["ocstrack>=1.1", "earthaccess", "h5py"],
         "verify_imports": [
             "yaml", "dateutil", "cdsapi", "netCDF4",
             "xarray", "scipy",
             "matplotlib", "pandas",
-            "ocstrack",
+            "ocstrack", "earthaccess", "h5py",
         ],
         "verify_tools": [
             "ncks", "ncpdq", "ncap2", "ncrename",
