@@ -215,7 +215,8 @@ parameter, outputs, known issues) are in the study note
   after the first gets `ihot_mice = 1` and restarts the ice from the Icepack
   state in the hotstart that `auto_hotstart` chains (the combine merges it).
 - **Ice vs observations**: `download_seaice` (DTN) gets the daily NOAA/NSIDC
-  sea-ice concentration CDR (25 km polar stereographic; final G02202 v6,
+  sea-ice concentration CDR of the domain's hemisphere (`compare_seaice_hemisphere`:
+  `auto`, `north`, `south`; 25 km polar stereographic; final G02202 v6,
   else near-real-time G10016 v4) from noaadata.apps.nsidc.org (no login).
   `compare_seaice` averages the model's daily-mean `iceTracer_2` onto the
   NSIDC cells (node-area weighted) and compares on NSIDC ocean cells the mesh
@@ -920,6 +921,7 @@ the interactive config steps that read their output (only when no `--only`).
 | `download_coops`, `download_ndbc`, `station_skill` | DTN / interactive | all |
 | `plot_river_flow` | interactive | all (skipped when `if_source = 0`) |
 | `download_argo`, `collocate_argo`, `plot_argo` | DTN / SLURM / interactive | all but 2 |
+| `download_gliders`, `collocate_gliders` | DTN / SLURM (group array + merge) | all but 2 |
 | `wave_skill` | interactive | W, R |
 | `download_altimetry`, `collocate_altimetry`, `plot_altimetry` | DTN / SLURM / interactive | W, R |
 | `plot_outputs_ww3` | SLURM | R |
@@ -1071,6 +1073,22 @@ Configured in `postprocess.yaml`. All field plots overlay the 200 m and
    `station_skill_ylim: station` gives each figure its own range.
 5. **`download_argo` -> `collocate_argo` -> `plot_argo`**: OCSTrack 3-D
    collocation of T/S profiles.
+5a. **`download_gliders` -> `collocate_gliders`** (all with 3D output):
+   glider temperature and salinity from an ERDDAP glider server
+   (`gliders_server`, default the U.S. IOOS Glider DAC, no login) over the
+   domain box, the delayed-mode dataset of a deployment when it exists, its
+   quality flags (`<var>_qc` or QARTOD) applied. A glider samples along a
+   sawtooth path, so each dive or climb is averaged in depth bins
+   (`gliders_bin_m`, 2 m) that keep their own time, position and depth, and
+   every bin is compared with the model at that time, position and depth
+   (OCSTrack 3D point collocation; new I/O stacks or old I/O schout). One
+   SLURM task per run group, then the merge: `collocated_<var>.nc`,
+   `gliders_skill.csv` (per variable, deployment and `gliders_depth_bands`),
+   track map, scatter, error by depth and depth-time sections along each
+   track (`sections/`) in `P{ID}/P{ID}_collocate_gliders/`. Data in
+   `gliders_obs_dir` (default `M{ID}/obs/gliders`; several runs can share
+   one folder). `utils/compare_runs.py gliders` compares runs on their
+   common points.
 5b. **`plot_river_flow`**: maps of the river sources over the whole run in
    `P{ID}/P{ID}_river_flow/`, one figure each: maximum, minimum and mean
    prescribed discharge (log colour scale), the dates of the maximum and

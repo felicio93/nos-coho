@@ -155,6 +155,7 @@ POSTPROCESS_STEPS = {
     "download_altimetry", "collocate_altimetry", "plot_altimetry",
     "download_seaice", "compare_seaice",
     "download_icesat2", "collocate_icesat2",
+    "download_gliders", "collocate_gliders",
 }
 _STEPS_BY_PHASE = {
     "build":       BUILD_STEPS,
@@ -498,6 +499,7 @@ def reset_sentinels(cfg: dict):
         (f"P{pid}_collocate_altimetry", ["collocate_altimetry.done",
                                          ".daily_done", "plot_altimetry.done"]),
         (f"P{pid}_collocate_icesat2", ["collocate_icesat2.done"]),
+        (f"P{pid}_collocate_gliders", ["collocate_gliders.done"]),
     ]:
         for name in sentinels:
             _remove(pdir / subdir / name)

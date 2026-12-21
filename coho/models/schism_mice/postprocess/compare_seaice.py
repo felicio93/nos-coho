@@ -58,6 +58,9 @@ from coho.models.schism_mice.postprocess.download_seaice import (
 ICE_EDGE = 0.15
 NSIDC_PROJ4 = ("+proj=stere +lat_0=90 +lat_ts=70 +lon_0=-45 +k=1 +x_0=0 "
                "+y_0=0 +a=6378273 +b=6356889.449 +units=m +no_defs")
+# fallbacks when a file has no crs/proj4text: north EPSG:3411, south EPSG:3412
+NSIDC_PROJ4_SOUTH = ("+proj=stere +lat_0=-90 +lat_ts=-70 +lon_0=0 +k=1 +x_0=0 "
+                     "+y_0=0 +a=6378273 +b=6356889.449 +units=m +no_defs")
 
 
 def _out_dir(cfg) -> Path:
@@ -115,7 +118,8 @@ def read_obs(path: Path) -> dict:
             mask = mask[0]
         x = np.asarray(ds["x"][:], dtype="f8")
         y = np.asarray(ds["y"][:], dtype="f8")
-        proj4 = NSIDC_PROJ4
+        proj4 = (NSIDC_PROJ4_SOUTH if Path(path).name.startswith("sic_pss25_")
+                 else NSIDC_PROJ4)
         if "crs" in ds.variables and "proj4text" in ds["crs"].ncattrs():
             proj4 = str(ds["crs"].getncattr("proj4text"))
     conc[(conc < 0) | (conc > 1)] = np.nan

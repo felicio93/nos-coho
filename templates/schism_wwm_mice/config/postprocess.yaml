@@ -186,6 +186,7 @@ compare_sst_dpi:  150
 compare_seaice_start: null      # null = start_date
 compare_seaice_end:   null      # null = end_date
 compare_seaice_min_coverage: 0.5
+compare_seaice_hemisphere: auto   # north / south / auto (from the domain's latitudes)
 compare_seaice_fps:  4
 compare_seaice_dpi:  150
 compare_seaice_cmap: Blues_r   # model and NSIDC panels (the difference uses RdBu_r)
@@ -329,6 +330,32 @@ collocate_argo_plot_skill_max_depth: null
 collocate_argo_plot_temp_rmse_vmax: null
 collocate_argo_plot_psal_rmse_vmax: null
 collocate_argo_plot_skill_s: 20
+
+# =============================================================================
+# download_gliders / collocate_gliders — ocean gliders (temperature, salinity)
+# =============================================================================
+# download_gliders (DTN, no login) gets the glider deployments of an ERDDAP
+# glider server overlapping the domain box (domain.yaml) and period, applies
+# their quality flags and averages each dive or climb in depth bins that keep
+# their own time, position and depth. collocate_gliders compares every bin
+# with the model at that time, position and depth (3D model output needed).
+# Outputs in P{ID}/P{ID}_collocate_gliders/: collocated_<var>.nc,
+# gliders_skill.csv, track map, scatter, error by depth and depth-time
+# sections along each glider track.
+gliders_obs_dir: null           # null = M{ID}/obs/gliders; set one shared folder for several runs
+gliders_server: null            # null = https://gliders.ioos.us/erddap (U.S. IOOS Glider DAC)
+gliders_start: null             # null = start_date
+gliders_end:   null             # null = end_date
+gliders_vars: [temperature, salinity]
+gliders_bin_m: 2.0              # depth bin of each dive / climb (m)
+gliders_prefer_delayed: true    # use a deployment's delayed-mode dataset when it exists
+gliders_qc_good: [1, 2]         # accepted <var>_qc flags (1 good, 2 probably good)
+gliders_qartod_good: [1, 2]     # accepted qartod primary flags (1 pass, 2 not evaluated)
+gliders_max_depth: null         # m; null = every depth
+gliders_n_nearest: 3            # model nodes per point (inverse-distance weighted)
+gliders_depth_bands: [0, 50, 200, 6000]   # depth bands of the skill table (m)
+gliders_profile_dz: 10          # depth bins of the error-by-depth plot (m)
+gliders_dpi: 150
 
 # =============================================================================
 # Satellite altimetry collocation (SCHISM+WWM / UFS-SCHISM+WW3 Hs vs satellite Hs)

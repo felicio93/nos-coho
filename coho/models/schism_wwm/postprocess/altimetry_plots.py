@@ -131,9 +131,11 @@ def _load_collocated(out_dir: Path):
 # Longitude conversion
 # =============================================================================
 
-def _lon_to_360(lon_arr: np.ndarray) -> np.ndarray:
-    arr = np.asarray(lon_arr, dtype=float)
-    return np.where(arr < 0, arr + 360.0, arr)
+def _plot_lon(cfg: dict, lon_arr) -> np.ndarray:
+    """Longitudes in the domain's convention (lon_reference), matching the
+    mesh boundaries drawn under them."""
+    from coho.core.compare import plot_lon
+    return plot_lon(cfg, lon_arr)
 
 
 # =============================================================================
@@ -275,13 +277,19 @@ def _save_fig(fig, out_path: Path, dpi: int):
           f"-> {out_path.name}")
 
 
-def _make_map_axes(boundaries):
+def _make_map_axes(boundaries, lons=None, lats=None):
+    """Axes over the mesh extent (+ padding), or, without a mesh, over the
+    data's own extent."""
     ext = _domain_extent(boundaries)
     if ext:
         lon_min, lon_max, lat_min, lat_max = ext
+    elif lons is not None and np.isfinite(lons).any():
+        lon_min = float(np.nanmin(lons)) - PADDING_LON
+        lon_max = float(np.nanmax(lons)) + PADDING_LON
+        lat_min = float(np.nanmin(lats)) - PADDING_LAT
+        lat_max = float(np.nanmax(lats)) + PADDING_LAT
     else:
-        lon_min, lon_max = 150, 230
-        lat_min, lat_max = 45, 78
+        lon_min, lon_max, lat_min, lat_max = -180.0, 180.0, -90.0, 90.0
     fw, fh = _aspect_figsize(
         lon_min, lon_max, lat_min, lat_max)
     fig, ax = plt.subplots(
@@ -318,8 +326,7 @@ def plot_tracks_by_source(cfg: dict, ds,
                            out_dir: Path,
                            boundaries,
                            dpi: int):
-    lons    = _lon_to_360(
-        np.array(ds["lon_obs"]))
+    lons    = _plot_lon(cfg, np.array(ds["lon_obs"]))
     lats    = np.array(ds["lat_obs"])
     sources = np.array(
         ds["source_obs"], dtype=str)
@@ -333,7 +340,7 @@ def plot_tracks_by_source(cfg: dict, ds,
 
     fig, ax, lon_min, lon_max, \
         lat_min, lat_max = \
-        _make_map_axes(boundaries)
+        _make_map_axes(boundaries, lons, lats)
 
     _draw_boundaries(ax, boundaries)
 
@@ -382,8 +389,7 @@ def plot_tracks_by_time(cfg: dict, ds,
                          dpi: int):
     import pandas as pd
 
-    lons  = _lon_to_360(
-        np.array(ds["lon_obs"]))
+    lons  = _plot_lon(cfg, np.array(ds["lon_obs"]))
     lats  = np.array(ds["lat_obs"])
     times = ds["time_obs"].values
 
@@ -400,7 +406,7 @@ def plot_tracks_by_time(cfg: dict, ds,
 
     fig, ax, lon_min, lon_max, \
         lat_min, lat_max = \
-        _make_map_axes(boundaries)
+        _make_map_axes(boundaries, lons, lats)
 
     _draw_boundaries(ax, boundaries)
 

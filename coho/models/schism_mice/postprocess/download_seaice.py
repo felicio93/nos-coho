@@ -4,8 +4,10 @@ models/schism_mice/postprocess/download_seaice.py
 Phase 5 step "download_seaice" (DTN, internet required).
 
 Daily NOAA/NSIDC Climate Data Record of Passive Microwave Sea Ice
-Concentration, northern hemisphere, 25 km polar stereographic grid
-(EPSG:3411, 304 x 448), anonymous HTTPS from NSIDC:
+Concentration, 25 km polar stereographic grid of the domain's hemisphere
+(north: EPSG:3411, 304 x 448, sic_psn25_*; south: EPSG:3412, 316 x 332,
+sic_pss25_*; compare_seaice_hemisphere overrides the choice from the
+domain's latitudes), anonymous HTTPS from NSIDC (north/ or south/ below):
 
   final CDR  G02202 version 6   1978 -> about 1 week before present
       https://noaadata.apps.nsidc.org/NOAA/G02202_V6/north/daily/<YYYY>/
@@ -61,9 +63,28 @@ def date_range(cfg: dict) -> list:
     return out
 
 
+# NSIDC folder and file prefix per hemisphere (25 km polar stereographic:
+# north EPSG:3411 304 x 448, south EPSG:3412 316 x 332).
+HEMISPHERES = {"north": "sic_psn25_", "south": "sic_pss25_"}
+
+
+def hemisphere(cfg: dict) -> str:
+    """'north' or 'south': compare_seaice_hemisphere when set, else the
+    hemisphere holding most of the domain's latitude range (lat_min/lat_max)."""
+    h = str(cfg.get("compare_seaice_hemisphere") or "auto").lower()
+    if h in HEMISPHERES:
+        return h
+    if h != "auto":
+        raise SystemExit(f"ERROR: compare_seaice_hemisphere '{h}': use north, "
+                         f"south or auto")
+    lat_min, lat_max = float(cfg["lat_min"]), float(cfg["lat_max"])
+    return "south" if max(lat_max, 0.0) < abs(min(lat_min, 0.0)) else "north"
+
+
 def local_file(cfg: dict, d: date):
     """The downloaded file for day d, or None."""
-    hits = sorted(obs_dir(cfg).glob(f"sic_psn25_{d:%Y%m%d}_*.nc"))
+    prefix = HEMISPHERES[hemisphere(cfg)]
+    hits = sorted(obs_dir(cfg).glob(f"{prefix}{d:%Y%m%d}_*.nc"))
     hits = [h for h in hits if h.stat().st_size > 0]
     return hits[0] if hits else None
 
@@ -71,16 +92,17 @@ def local_file(cfg: dict, d: date):
 _LISTINGS = {}
 
 
-def _listing(directory: str, year: int) -> list:
-    """File names in <BASE>/<directory>/north/daily/<year>/ ([] if none)."""
-    key = (directory, year)
+def _listing(directory: str, year: int, hemi: str = "north") -> list:
+    """File names in <BASE>/<directory>/<hemi>/daily/<year>/ ([] if none)."""
+    key = (directory, year, hemi)
+    prefix = HEMISPHERES[hemi]
     if key not in _LISTINGS:
-        url = f"{BASE}/{directory}/north/daily/{year}/"
+        url = f"{BASE}/{directory}/{hemi}/daily/{year}/"
         try:
             with urllib.request.urlopen(url, timeout=120) as r:
                 html = r.read().decode("utf-8", "replace")
             _LISTINGS[key] = sorted(set(
-                re.findall(r'href="(sic_psn25_\d{8}_[^"/]+\.nc)"', html)))
+                re.findall(r'href="(' + prefix + r'\d{8}_[^"/]+\.nc)"', html)))
         except urllib.error.HTTPError as exc:
             if exc.code != 404:
                 print(f"  WARNING: {url}: HTTP {exc.code}")
@@ -112,7 +134,8 @@ def run_download_seaice(cfg: dict) -> bool:
     odir = obs_dir(cfg)
     odir.mkdir(parents=True, exist_ok=True)
     print(f"\n{'='*60}")
-    print(f"  NOAA/NSIDC sea-ice concentration CDR (25 km, daily, north)")
+    hemi = hemisphere(cfg)
+    print(f"  NOAA/NSIDC sea-ice concentration CDR (25 km, daily, {hemi})")
     print(f"  {days[0]} -> {days[-1]}  ({len(days)} day(s))  -> {odir}")
     print(f"{'='*60}")
 
@@ -122,14 +145,14 @@ def run_download_seaice(cfg: dict) -> bool:
         if local_file(cfg, d) is not None:
             have += 1
             continue
-        tag = f"sic_psn25_{d:%Y%m%d}_"
+        tag = f"{HEMISPHERES[hemi]}{d:%Y%m%d}_"
         got = False
         for name, directory, suffix in PRODUCTS:
-            hits = [f for f in _listing(directory, d.year)
+            hits = [f for f in _listing(directory, d.year, hemi)
                     if f.startswith(tag) and f.endswith(suffix)]
             if not hits:
                 continue
-            url = f"{BASE}/{directory}/north/daily/{d.year}/{hits[0]}"
+            url = f"{BASE}/{directory}/{hemi}/daily/{d.year}/{hits[0]}"
             try:
                 _download(url, odir / hits[0])
             except Exception as exc:

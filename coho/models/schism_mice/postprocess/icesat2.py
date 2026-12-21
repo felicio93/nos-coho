@@ -34,6 +34,7 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
+from coho.core.compare import plot_lon, skill  # noqa: F401 (re-exported)
 from coho.core.config import group_date_range, list_groups, load_config, model_dir
 
 SCHISM_ICE_MODELS = ("schism_mice", "schism_wwm_mice")
@@ -224,36 +225,6 @@ def collocate_group(cfg: dict, gid: str) -> Path:
 # =============================================================================
 # collocate_icesat2: merge, skill, plots
 # =============================================================================
-
-def skill(obs, mod) -> dict:
-    """Bias, RMSE, correlation, least-squares slope/intercept, n."""
-    import numpy as np
-    ok = np.isfinite(obs) & np.isfinite(mod)
-    o, m = obs[ok], mod[ok]
-    out = {"n": int(ok.sum()), "mean_obs": np.nan, "mean_model": np.nan,
-           "bias": np.nan, "rmse": np.nan, "r": np.nan,
-           "slope": np.nan, "intercept": np.nan}
-    if o.size == 0:
-        return out
-    out.update(mean_obs=float(o.mean()), mean_model=float(m.mean()),
-               bias=float((m - o).mean()),
-               rmse=float(np.sqrt(((m - o) ** 2).mean())))
-    if o.size > 2 and np.std(o) > 0 and np.std(m) > 0:
-        out["r"] = float(np.corrcoef(o, m)[0, 1])
-        out["slope"], out["intercept"] = (float(v) for v in np.polyfit(o, m, 1))
-    return out
-
-
-def plot_lon(cfg: dict, lon):
-    """Longitudes in the domain's convention (domain.yaml lon_reference:
-    '360' -> 0..360, else -180..180), so a domain across the dateline (or
-    the Greenwich meridian) plots in one piece."""
-    import numpy as np
-    lon = np.asarray(lon, dtype=float)
-    if str(cfg.get("lon_reference", "180")) == "360":
-        return lon % 360.0
-    return ((lon + 180.0) % 360.0) - 180.0
-
 
 def _boundaries(cfg: dict):
     from coho.core.plot_style import read_mesh_boundaries

@@ -184,6 +184,30 @@ def postprocess_phase(cfg: dict, config_dir,
         print("[SKIP] plot_argo")
 
     # ----------------------------------------------------------------
+    # download_gliders (DTN) / collocate_gliders (SLURM)
+    # ----------------------------------------------------------------
+    if enabled("download_gliders"):
+        if not on_dtn:
+            _dtn_skip("download_gliders")
+        else:
+            print("[STEP] download_gliders")
+            from coho.models.schism.postprocess.gliders import (
+                run_download_gliders,
+            )
+            run_download_gliders(cfg)
+    else:
+        print("[SKIP] download_gliders")
+
+    if enabled("collocate_gliders"):
+        print("[STEP] collocate_gliders")
+        from coho.models.schism.postprocess.submit_collocate_gliders import (
+            submit_collocate_gliders,
+        )
+        submit_collocate_gliders(cfg, config_dir)
+    else:
+        print("[SKIP] collocate_gliders")
+
+    # ----------------------------------------------------------------
     # diag_run_plots (runs during Phase 4, not here)
     # ----------------------------------------------------------------
     if enabled("diag_run_plots"):

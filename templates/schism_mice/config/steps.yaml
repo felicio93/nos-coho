@@ -107,3 +107,5 @@ collocate_argo:  true   # Interactive: OCSTrack 3-D collocation of SCHISM T/S pr
                          # vs Argo floats -> P{ID}/P{ID}_collocate_argo/ (needs download_argo)
 plot_argo:       true   # Interactive: Argo diagnostic plots (location map, skill
                          # histograms, profile matrix) -> P{ID}/P{ID}_collocate_argo/
+download_gliders:  true   # DTN: ocean glider T/S from an ERDDAP glider server (IOOS Glider DAC) -> gliders_obs_dir
+collocate_gliders: true   # Glider depth bins vs the model at their own time, position, depth -> P{ID}
