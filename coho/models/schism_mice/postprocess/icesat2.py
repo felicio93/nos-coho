@@ -100,8 +100,8 @@ def run_download_icesat2(cfg: dict) -> bool:
     try:
         from ocstrack.Observation.get_icesat2 import get_icesat2
     except ImportError as exc:
-        print(f"  ERROR: download_icesat2 needs OCSTrack with ICESat-2 support "
-              f"(ocstrack.Observation.get_icesat2) and earthaccess: {exc}")
+        print(f"  ERROR: download_icesat2 needs OCSTrack >= 1.3 and earthaccess "
+              f"(pip install --upgrade \"ocstrack[icesat2]>=1.3\"): {exc}")
         return False
     s, e = window(cfg)
     d = obs_dir(cfg)
