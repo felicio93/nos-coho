@@ -54,14 +54,25 @@ W=work_gen_hotstart
 mkdir -p "$W"
 for f in hgrid.gr3 hgrid.ll vgrid.in estuary.gr3 gen_hot_from_nc.in {{HOTSTART_EXE}}; do ln -sf "$(pwd)/$f" "$W/$f"; done
 for f in SSH_*.nc TS_*.nc UV_*.nc; do if [ -e "$f" ]; then ln -sf "$(pwd)/$f" "$W/$f"; fi; done
-(cd "$W" && rm -f fort.11 hotstart.nc && ./{{HOTSTART_EXE}})
+# set -e would end the job the moment the utility exits non-zero, before
+# its fort.11 / fort.20 messages are printed below: catch the status.
+(cd "$W" && rm -f fort.11 hotstart.nc)
+set +e
+(cd "$W" && ./{{HOTSTART_EXE}})
+rc=$?
+set -e
 
 # A Fortran `stop` exits with status 0, so the exit code alone cannot tell
 # success from failure.  The utilities write fatal errors to fort.11, which
 # is created for every run and stays empty on success.
-if [ -s "$W/fort.11" ]; then
-    echo "ERROR: {{HOTSTART_EXE}} reported a fatal error (fort.11):"
-    cat "$W/fort.11"
+if [ "$rc" -ne 0 ] || [ -s "$W/fort.11" ]; then
+    echo "ERROR: {{HOTSTART_EXE}} failed (exit status $rc)"
+    if [ -s "$W/fort.11" ]; then
+        echo "  fort.11 (fatal errors):"; head -n 20 "$W/fort.11"
+    fi
+    if [ -s "$W/fort.20" ]; then
+        echo "  last lines of fort.20 (log):"; tail -n 5 "$W/fort.20"
+    fi
     exit 1
 fi
 if [ ! -s "$W/hotstart.nc" ]; then

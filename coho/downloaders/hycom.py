@@ -27,7 +27,11 @@ ts_YYYYMMDD.nc / uv_YYYYMMDD.nc so that the aggregate step and the SCHISM
 Fortran tools see an identical format regardless of epoch.
 
 Includes per-month data quality checks:
-  1. Constant-field detection with automatic interpolation repair.
+  1. Corrupt-day detection with automatic interpolation repair: a level
+     with a constant field, a column with a fill value above valid water
+     (a hole), values outside a plausible range, or a number of water
+     points at some level that differs from the month's other days
+     (HYCOM's land mask is fixed, so a changed mask means a damaged file).
   2. Stale-data check (first vs last day field mean comparison).
 
 - Resume-safe (skips valid files, atomic finalize).
@@ -408,9 +412,28 @@ _MAX_CONSECUTIVE_BAD    = 3
 _MIN_VALID_PTS          = 10
 
 
-def check_constant_field(nc_file: Path, product: str) -> list:
+# Plausible values of the water points (generous: only clearly broken data
+# fails, e.g. HYCOM files whose land was filled with the packing offset).
+_VALID_RANGE = {"water_temp": (-5.0, 45.0), "salinity": (0.0, 50.0),
+                "water_u": (-10.0, 10.0), "water_v": (-10.0, 10.0),
+                "surf_el": (-20.0, 20.0)}
+# A day whose number of water points at some level differs from the median
+# of the month's days by more than this fraction is corrupt.
+_MASK_TOLERANCE = 0.01
+
+
+def day_file_stats(nc_file: Path, product: str):
+    """(issues, counts) of one daily file.
+
+    issues : problems the file shows on its own: a level (or 2D field) with
+             a constant value, columns with a fill value above valid water
+             (a hole: impossible in z-level HYCOM, and fatal for
+             gen_nudge_from_hycom), values outside _VALID_RANGE.
+    counts : {variable: (shape, water points per level)}, for the land-mask
+             comparison between days (mask_issues).
+    """
     varnames, has_depth = _PRODUCT_VARS.get(product, ([], False))
-    issues = []
+    issues, counts = [], {}
     try:
         ds = nc4.Dataset(nc_file)
         try:
@@ -418,9 +441,7 @@ def check_constant_field(nc_file: Path, product: str) -> list:
                 if varname not in ds.variables:
                     continue
                 data = ds.variables[varname][:]
-                if data.ndim == 4:
-                    data = data[0]
-                elif data.ndim == 3:
+                if data.ndim in (3, 4):
                     data = data[0]
                 if not isinstance(data, np.ma.MaskedArray):
                     fv = getattr(ds.variables[varname], '_FillValue', None)
@@ -428,53 +449,101 @@ def check_constant_field(nc_file: Path, product: str) -> list:
                         data = np.ma.masked_equal(data, fv)
                     else:
                         data = np.ma.array(data)
+                data = np.ma.masked_invalid(data)
+                levels = (data if has_depth and data.ndim == 3
+                          else data[np.newaxis])
 
-                if has_depth and data.ndim == 3:
-                    for k in range(data.shape[0]):
-                        sl = data[k]
-                        valid_pts = int(sl.count())
-                        if valid_pts < _MIN_VALID_PTS:
-                            continue
-                        std = float(sl.std())
-                        if std < _CONSTANT_STD_THRESHOLD:
-                            issues.append(
-                                f"{varname} level {k}: std={std:.2e}, "
-                                f"mean={float(sl.mean()):.4f}, "
-                                f"valid_pts={valid_pts}"
-                            )
-                else:
-                    sl = data
+                n_lev = []
+                for k in range(levels.shape[0]):
+                    sl = levels[k]
                     valid_pts = int(sl.count())
-                    if valid_pts >= _MIN_VALID_PTS:
-                        std = float(sl.std())
-                        if std < _CONSTANT_STD_THRESHOLD:
-                            issues.append(
-                                f"{varname}: std={std:.2e}, "
-                                f"mean={float(sl.mean()):.4f}, "
-                                f"valid_pts={valid_pts}"
-                            )
+                    n_lev.append(valid_pts)
+                    if valid_pts < _MIN_VALID_PTS:
+                        continue
+                    std = float(sl.std())
+                    if std < _CONSTANT_STD_THRESHOLD:
+                        where = (f"{varname} level {k}" if levels.shape[0] > 1
+                                 else varname)
+                        issues.append(
+                            f"{where}: std={std:.2e}, "
+                            f"mean={float(sl.mean()):.4f}, "
+                            f"valid_pts={valid_pts}")
+                counts[varname] = (tuple(levels.shape), tuple(n_lev))
+
+                lo, hi = _VALID_RANGE.get(varname, (-np.inf, np.inf))
+                n_out = int(((levels < lo) | (levels > hi)).sum())
+                if n_out >= _MIN_VALID_PTS:
+                    issues.append(
+                        f"{varname}: {n_out} value(s) outside [{lo}, {hi}] "
+                        f"(min {float(levels.min()):.4g}, "
+                        f"max {float(levels.max()):.4g})")
+
+                if levels.shape[0] > 1:
+                    valid = ~np.ma.getmaskarray(levels)
+                    # water points at this level and deeper (depth index 0
+                    # is the surface): a hole is a fill value with water
+                    # somewhere below it
+                    below = (np.cumsum(valid[::-1], axis=0,
+                                       dtype=np.int16)[::-1] - valid)
+                    n_holes = int((~valid & (below > 0)).any(axis=0).sum())
+                    if n_holes >= _MIN_VALID_PTS:
+                        issues.append(
+                            f"{varname}: {n_holes} column(s) with a fill "
+                            f"value above valid water")
         finally:
             ds.close()
     except Exception as exc:
         issues.append(f"could not open/read file: {exc}")
+    return issues, counts
+
+
+def check_day_file(nc_file: Path, product: str) -> list:
+    """Problems of one daily file on its own (see day_file_stats)."""
+    return day_file_stats(nc_file, product)[0]
+
+
+def mask_reference(stats: list) -> dict:
+    """{(source, variable, shape): median water points per level} over the
+    days of `stats` ([(source, day_file_stats counts), ...]) that share a
+    source and grid, when at least 3 do; fewer cannot tell a damaged day
+    from a good one. `source` keeps the products of an epoch switch (whose
+    masks may differ) apart."""
+    by_key = {}
+    for source, counts in stats:
+        for var, (shape, n_lev) in counts.items():
+            by_key.setdefault((source, var, shape), []).append(n_lev)
+    return {key: np.median(np.array(v, dtype=float), axis=0)
+            for key, v in by_key.items() if len(v) >= 3}
+
+
+def mask_issues(counts: dict, ref: dict, source) -> list:
+    """Levels whose number of water points differs from the reference by
+    more than _MASK_TOLERANCE (HYCOM's land mask does not change)."""
+    issues = []
+    for var, (shape, n_lev) in counts.items():
+        med = ref.get((source, var, shape))
+        if med is None:
+            continue
+        for k, (n, m) in enumerate(zip(n_lev, med)):
+            if m >= _MIN_VALID_PTS and abs(n - m) > _MASK_TOLERANCE * m:
+                where = f"{var} level {k}" if len(n_lev) > 1 else var
+                issues.append(
+                    f"{where}: {n} water points, the month's other days "
+                    f"have {int(m)} (land mask changed)")
+                break
     return issues
 
 
-def fill_missing_days(vdir: Path, product: str, missing: list,
-                      max_gap: int = _MAX_CONSECUTIVE_BAD,
-                      search_days: int = 7):
-    """Fill MISSING daily files by linear interpolation in time.
+def plan_fill(vdir: Path, product: str, missing: list,
+              max_gap: int = _MAX_CONSECUTIVE_BAD, search_days: int = 7):
+    """How fill_missing_days would fill MISSING daily files; writes nothing.
 
-    vdir     : raw/hycom/{ssh,ts,uv} directory.
-    product  : 'ssh', 'ts' or 'uv' (file prefix).
-    missing  : list of datetime.date with no daily file.
-
-    A run of consecutive missing days is filled only if it is at most
+    A run of consecutive missing days can be filled only if it is at most
     `max_gap` days long (same rule as the corrupt-day repair) and a good
-    neighbour file exists within `search_days` on BOTH sides. Filled files
-    carry the `repaired_by_workflow` attribute and the correct time value.
+    neighbour file exists within `search_days` on BOTH sides.
 
-    Returns (filled, unfilled): two sorted lists of dates.
+    Returns (plans, unfilled): [(run, (prev_date, prev_file),
+    (next_date, next_file)), ...] and the sorted dates that cannot be filled.
     """
     miss = sorted(set(missing))
     miss_set = set(miss)
@@ -490,9 +559,9 @@ def fill_missing_days(vdir: Path, product: str, missing: list,
         f = vdir / f"{product}_{d.strftime('%Y%m%d')}.nc"
         if d in miss_set or not f.exists() or f.stat().st_size == 0:
             return None
-        return None if check_constant_field(f, product) else f
+        return None if check_day_file(f, product) else f
 
-    filled, unfilled = [], []
+    plans, unfilled = [], []
     for run in runs:
         if len(run) > max_gap:
             unfilled += run
@@ -513,6 +582,27 @@ def fill_missing_days(vdir: Path, product: str, missing: list,
         if prev is None or nxt is None:
             unfilled += run
             continue
+        plans.append((run, prev, nxt))
+    return plans, sorted(unfilled)
+
+
+def fill_missing_days(vdir: Path, product: str, missing: list,
+                      max_gap: int = _MAX_CONSECUTIVE_BAD,
+                      search_days: int = 7):
+    """Fill MISSING daily files by linear interpolation in time.
+
+    vdir     : raw/hycom/{ssh,ts,uv} directory.
+    product  : 'ssh', 'ts' or 'uv' (file prefix).
+    missing  : list of datetime.date with no daily file.
+
+    Which runs of days can be filled: see plan_fill. Filled files carry the
+    `repaired_by_workflow` attribute and the correct time value.
+
+    Returns (filled, unfilled): two sorted lists of dates.
+    """
+    plans, unfilled = plan_fill(vdir, product, missing, max_gap, search_days)
+    filled = []
+    for run, prev, nxt in plans:
         for d in run:
             out = vdir / f"{product}_{d.strftime('%Y%m%d')}.nc"
             tmp = out.with_name(out.name + ".tmp")
@@ -596,13 +686,20 @@ def quality_check_and_repair_month(
         if not month_files:
             continue
 
+        def source(d):
+            return select_epoch(d.strftime("%Y%m%d"))["base"]
+        day_stats = {d: day_file_stats(f, product) for d, f in month_files}
+        ref = mask_reference([(source(d), c)
+                              for d, (_, c) in day_stats.items()])
+
         bad_days = []
         for day_date, fpath in month_files:
-            issues = check_constant_field(fpath, product)
+            issues, counts = day_stats[day_date]
+            issues = issues + mask_issues(counts, ref, source(day_date))
             if issues:
                 flat = day_date.strftime("%Y%m%d")
                 msg = (f"WARNING: [{product.upper()} {flat}] "
-                       f"corrupted/constant field in {fpath.name}:")
+                       f"corrupted file {fpath.name}:")
                 print(f"  {msg}")
                 _dbg(msg)
                 for iss in issues:
@@ -651,7 +748,8 @@ def quality_check_and_repair_month(
                 fc = vdir / f"{product}_{flat_c}.nc"
                 if (fc.exists() and fc.stat().st_size > 0
                         and chk_d not in good_files):
-                    if not check_constant_field(fc, product):
+                    iss, cnt = day_file_stats(fc, product)
+                    if not iss and not mask_issues(cnt, ref, source(chk_d)):
                         good_files[chk_d] = fc
 
         sorted_good = sorted(good_files.keys())
@@ -823,7 +921,7 @@ def run_download(cfg: dict):
             prog.update(date_str)
             day += timedelta(days=1)
 
-        print(f"\n  Quality check (constant-field detection) for {ym}...")
+        print(f"\n  Quality check (corrupt-day detection) for {ym}...")
         _dbg(f"quality_check_and_repair_month: starting for {ym}")
         qc_ok = quality_check_and_repair_month(
             ym, ssh_dir, ts_dir, uv_dir, tmp_dir)
@@ -862,21 +960,40 @@ def run_download(cfg: dict):
 
         current = month_last_day + timedelta(days=1)
 
+    # Days that could not be downloaded stop the workflow only when the
+    # preprocessing cannot fill them (aggregate_hycom interpolates short
+    # gaps inside a group; days after the last month are read-ahead only).
+    dirs = dict(products)
+    unfillable = []
+    for prod, vdir in products:
+        days = sorted(date.fromisoformat(d) for d, var in failed_days
+                      if var == prod)
+        inside = [d for d in days if d <= last_month_last_day]
+        if inside:
+            unfillable += [(d.isoformat(), prod) for d in
+                           plan_fill(dirs[prod], prod, inside)[1]]
+
     print(f"\n{'='*60}")
     if not failed_days:
         print("  HYCOM download complete. No download failures.")
     else:
         print(f"  HYCOM download complete with {len(failed_days)} failure(s):")
         for d, var in failed_days:
-            print(f"    {d}  {var}")
+            tag = ("cannot be filled" if (d, var) in unfillable
+                   else "filled by interpolation in the preprocessing")
+            print(f"    {d}  {var}  ({tag})")
         print("  Re-run to retry (existing valid files are skipped).")
+        if not unfillable:
+            print(f"  None blocks the workflow: each is a gap of at most "
+                  f"{_MAX_CONSECUTIVE_BAD} day(s) with good days on both "
+                  f"sides, or a read-ahead day after the last month.")
     print(f"  Stale-data check passed for every month that was "
           f"processed.")
     print(f"  Full command trace: {_DEBUG.path}")
     print(f"{'='*60}\n")
     _DEBUG.close()
     shutil.rmtree(tmp_dir, ignore_errors=True)
-    return not failed_days
+    return not unfillable
 
 
 # =============================================================================
