@@ -174,10 +174,11 @@ ENV_SPECS = {
         # ocstrack: Argo float collocation (download_argo,
         # collocate_argo) and the ICESat-2 steps. pip-only, no conda-forge
         # package. >=1.3: get_icesat2 that does not hang on HPC firewalls
-        # (1.2.0 does), the CICE model class, sea-ice freeboard, gliders.
+        # (1.2.0 does), the CICE model class, sea-ice freeboard, gliders;
+        # 1.3.1: contiguous node-block reads (glider collocation ~7x faster).
         # earthaccess + h5py: download_icesat2 (NASA Earthdata search and
         # download, ATL10 HDF5).
-        "pip_packages": ["ocstrack>=1.3", "earthaccess", "h5py"],
+        "pip_packages": ["ocstrack>=1.3.1", "earthaccess", "h5py"],
         "verify_imports": [
             "yaml", "dateutil", "cdsapi", "netCDF4",
             "xarray", "scipy",
@@ -202,7 +203,7 @@ ENV_SPECS = {
         ],
         # ocstrack also in coho_plot for SLURM collocate jobs
         # that use the coho_plot interpreter (collocate_icesat2 needs >=1.3).
-        "pip_packages": ["ocstrack>=1.3"],
+        "pip_packages": ["ocstrack>=1.3.1"],
         "verify_imports": [
             "xarray", "matplotlib", "cartopy", "imageio",
             "netCDF4", "pandas", "numpy", "yaml",
