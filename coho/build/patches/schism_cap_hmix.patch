@@ -1,0 +1,32 @@
+diff --git a/src/schism/schism_nuopc_cap.F90 b/src/schism/schism_nuopc_cap.F90
+index ba4238a..3165e3e 100644
+--- a/src/schism/schism_nuopc_cap.F90
++++ b/src/schism/schism_nuopc_cap.F90
+@@ -1085,6 +1085,7 @@ end subroutine SCHISM_RemoveUnconnectedFields
+ subroutine SCHISM_Export(comp, exportState, clock, rc)
+ 
+   use schism_glbl,      only: nvrt, eta2, dav, uu2, vv2, tr_nd, idry_e, npa, deta1_dxy_elem, dp, znl, nvrt
++  use schism_glbl,      only: idry
+   use schism_esmf_util, only: SCHISM_StateUpdate
+   use schism_esmf_util, only: fieldNode, fieldElem, routeHandleN2E
+ 
+@@ -1176,11 +1177,17 @@ subroutine SCHISM_Export(comp, exportState, clock, rc)
+   _SCHISM_LOG_AND_FINALIZE_ON_ERROR_(rc)
+ 
+ 
+-  !> mixedlayer depth (CICE coupling) 
++  !> mixedlayer depth (CICE coupling): the top-layer thickness, recomputed at
++  !> every export so that it follows the tide and the water level, and 0 on
++  !> dry nodes (as SCHISM's own ice module does, Multi_ice/icedrv_transfer.F90).
++  !> CICE's freezing potential (Tf - SST)*rho*cp*hmix/dt is then limited to the
++  !> water actually there; computed once at the first coupling, a stale hmix
++  !> drives runaway frazil on tidal flats and river mouths.
+   if (.not. allocated(hmix)) then
+      allocate(hmix(npa))
+-     hmix(:) = min( abs(znl(nvrt,:) - znl(nvrt-1,:)) , max( 0.d0, dp(:) + eta2(:) ))
+   end if
++  hmix(:) = min( abs(znl(nvrt,:) - znl(nvrt-1,:)) , max( 0.d0, dp(:) + eta2(:) ))
++  where (idry(1:npa) == 1) hmix(:) = 0.d0
+ 
+   call SCHISM_StateUpdate(exportState, 'mixed_layer_depth', hmix(:), &
+     isPtr=isDataPtr, rc=localrc)
