@@ -56,3 +56,5 @@ plot_river_flow: true   # Interactive: river source maps over the whole run (max
                          # discharge and their dates, % dry) -> P{ID}/P{ID}_river_flow/
 download_coops_harcon:  false   # DTN: NOAA harmonic constants of the CO-OPS stations -> obs/coops_harcon
 tidal_analysis:         false   # Tidal maps + CO-OPS stations vs observations and NOAA constants -> P{ID}/P{ID}_tides
+download_adt:           false   # DTN: Copernicus Marine gridded ADT (account needed) -> geostrophy_obs_dir
+compare_geostrophy:     false   # Model vs altimetry surface geostrophic currents -> P{ID}/P{ID}_geostrophy

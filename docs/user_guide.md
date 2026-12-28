@@ -925,6 +925,7 @@ the interactive config steps that read their output (only when no `--only`).
 | `download_cold_pool_obs`, `cold_pool` | DTN / SLURM (group array + analysis) | all but 2 |
 | `plot_transects` | SLURM (MPI frames + GIF) | all but 2 |
 | `download_coops_harcon`, `tidal_analysis` | DTN / SLURM (node-block array + analysis) | all |
+| `download_adt`, `compare_geostrophy` | DTN (Copernicus Marine login) / SLURM (group array + analysis) | all |
 | `wave_skill` | interactive | W, R |
 | `download_altimetry`, `collocate_altimetry`, `plot_altimetry` | DTN / SLURM / interactive | W, R |
 | `plot_outputs_ww3` | SLURM | R |
@@ -1120,6 +1121,30 @@ Configured in `postprocess.yaml`. All field plots overlay the 200 m and
    Needs `utide` in coho_main and coho_plot. `utils/compare_runs.py tides`
    compares runs on their common stations: summary, error bars per
    constituent, per-station amplitude and phase, maps side by side.
+5a0b. **`download_adt` -> `compare_geostrophy`** (all models, off by
+   default): surface geostrophic currents against satellite altimetry.
+   `download_adt` gets daily gridded absolute dynamic topography (DUACS,
+   Copernicus Marine `geostrophy_dataset`, 0.125°, with the ice flag) over
+   the domain box to `geostrophy_obs_dir`; it needs a free Copernicus
+   Marine account (`copernicusmarine login` once, in coho_main; this is not
+   the CDS/ECMWF key of ERA5). `compare_geostrophy` (one SLURM task per run
+   group, then one job) takes the model's daily mean water level with the
+   tides removed (`tidal_constants.nc` of `tidal_analysis`, so run that
+   first; `geostrophy_detide`) and the inverse barometer added from the
+   model's air pressure (`geostrophy_ib`; altimetry has the dynamic
+   atmospheric correction removed), puts it on the altimetry grid (cells
+   with `geostrophy_min_nodes` nodes or more averaged, others linearly
+   interpolated at the centre; optional `geostrophy_smooth_km`), computes
+   u = -g/f dh/dy and v = g/f dh/dx for model and altimetry with the same
+   differences, removes each day's domain mean (datum), and leaves out
+   ice-flagged days, a coastal band (`geostrophy_coast_km`) and the
+   equatorial band. Outputs in `P{ID}/P{ID}_geostrophy/`: mean maps over the
+   days both have per cell (`geostrophy_mean.jpg`), eddy kinetic energy,
+   seasonal means, skill maps (vector correlation, veering, RMS vector
+   difference per cell), daily spatial skill (`geostrophy_daily.csv/.jpg`),
+   a summary per `geostrophy_depth_bands`, the current across
+   `geostrophy_sections`, and a daily GIF. `utils/compare_runs.py
+   geostrophy` compares runs.
 5a1. **`plot_transects`** (all with 3D output, off by default): vertical
    sections along transects as frames and GIFs. Put SCHISM build-point
    files in `fix/` named `transect_<name>.bp` (first line: number of points,

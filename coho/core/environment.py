@@ -179,12 +179,14 @@ ENV_SPECS = {
         # earthaccess + h5py: download_icesat2 (NASA Earthdata search and
         # download, ATL10 HDF5).
         # utide: tidal harmonic analysis (tidal_analysis).
-        "pip_packages": ["ocstrack>=1.3.1", "earthaccess", "h5py", "utide"],
+        # copernicusmarine: download_adt (Copernicus Marine altimetry).
+        "pip_packages": ["ocstrack>=1.3.1", "earthaccess", "h5py", "utide",
+                         "copernicusmarine"],
         "verify_imports": [
             "yaml", "dateutil", "cdsapi", "netCDF4",
             "xarray", "scipy",
             "matplotlib", "pandas",
-            "ocstrack", "earthaccess", "h5py", "utide",
+            "ocstrack", "earthaccess", "h5py", "utide", "copernicusmarine",
         ],
         "verify_tools": [
             "ncks", "ncpdq", "ncap2", "ncrename",

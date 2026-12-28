@@ -134,3 +134,5 @@ cold_pool:              false   # Bottom temperature on the shelf, cold pool are
 plot_transects:         false   # Vertical sections along fix/transect*.bp (MPI frames + GIFs) -> P{ID}/P{ID}_transects
 download_coops_harcon:  false   # DTN: NOAA harmonic constants of the CO-OPS stations -> obs/coops_harcon
 tidal_analysis:         false   # Tidal maps + CO-OPS stations vs observations and NOAA constants -> P{ID}/P{ID}_tides
+download_adt:           false   # DTN: Copernicus Marine gridded ADT (account needed) -> geostrophy_obs_dir
+compare_geostrophy:     false   # Model vs altimetry surface geostrophic currents -> P{ID}/P{ID}_geostrophy

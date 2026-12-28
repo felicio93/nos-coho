@@ -401,6 +401,43 @@ tides_workers: 8
 tides_dpi: 150
 
 # =============================================================================
+# download_adt / compare_geostrophy — surface geostrophic currents vs altimetry
+# =============================================================================
+# download_adt (DTN; a Copernicus Marine account: run `copernicusmarine login`
+# once) gets daily gridded ADT (with ugos / vgos, flag_ice) of the domain box
+# into geostrophy_obs_dir. compare_geostrophy puts the model's daily mean
+# water level on the altimetry grid (tides removed with tidal_constants.nc of
+# tidal_analysis when present; the inverse barometer added from the model's
+# air pressure, as altimetry has the dynamic atmospheric correction removed;
+# cells with >= geostrophy_min_nodes nodes averaged, others interpolated at
+# the cell centre), computes the geostrophic current of model and altimetry
+# with the same differences, and compares them over the cells and days both
+# have (ice-flagged days and a coastal band left out): mean, seasonal and
+# eddy-kinetic-energy maps, skill maps and daily skill, a summary per depth
+# band, the current across geostrophy_sections, and a daily GIF, in
+# P{ID}/P{ID}_geostrophy/.
+geostrophy_dataset: null         # null = cmems_obs-sl_glo_phy-ssh_my_allsat-l4-duacs-0.125deg_P1D (reprocessed, 0.125°, daily)
+geostrophy_obs_dir: null         # null = M{ID}/obs/adt; one shared folder for several runs
+geostrophy_start: null           # null = start_date (set it to leave the spin-up out)
+geostrophy_end:   null
+geostrophy_detide: auto          # auto (tidal_constants.nc if there) | tidal_constants | none
+geostrophy_ib: true              # add the inverse barometer from the model's air pressure
+geostrophy_min_nodes: 4          # cells with fewer nodes are interpolated at the centre
+geostrophy_smooth_km: 0          # Gaussian smoothing of the model field (km) towards the product's resolution
+geostrophy_coast_km: 25          # cells this close to the coast left out
+geostrophy_min_lat: 5            # no geostrophy this close to the equator
+geostrophy_min_days: 30          # common days a cell needs in the time statistics
+geostrophy_depth_bands: [0, 200, 1000, 12000]   # summary per depth band (m)
+geostrophy_sections: null        # [{name: ..., points: [[lon, lat], [lon, lat], ...]}]: current across, + left of A->B
+geostrophy_frame_every_days: 2
+geostrophy_vector_step: 4        # one arrow every N cells
+geostrophy_speed_max: null       # colour limit (m/s); null = 99th percentile of the mean
+geostrophy_label: null
+geostrophy_workers: 8
+geostrophy_dpi: 130
+geostrophy_fps: 4
+
+# =============================================================================
 # Satellite altimetry collocation (SCHISM+WWM / UFS-SCHISM+WW3 Hs vs satellite Hs)
 # =============================================================================
 # Source: 'cci' (default, IFREMER FTP) or 'coastwatch' (NOAA STAR)

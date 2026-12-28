@@ -141,6 +141,30 @@ def postprocess_phase(cfg: dict, config_dir,
         print("[SKIP] tidal_analysis")
 
     # ----------------------------------------------------------------
+    # download_adt (DTN) / compare_geostrophy (SLURM)
+    # ----------------------------------------------------------------
+    if enabled("download_adt"):
+        if not on_dtn:
+            _dtn_skip("download_adt")
+        else:
+            print("[STEP] download_adt")
+            from coho.models.schism.postprocess.geostrophy import (
+                run_download_adt,
+            )
+            run_download_adt(cfg)
+    else:
+        print("[SKIP] download_adt")
+
+    if enabled("compare_geostrophy"):
+        print("[STEP] compare_geostrophy")
+        from coho.models.schism.postprocess.submit_geostrophy import (
+            submit_compare_geostrophy,
+        )
+        submit_compare_geostrophy(cfg, config_dir)
+    else:
+        print("[SKIP] compare_geostrophy")
+
+    # ----------------------------------------------------------------
     # compare_sst
     # ----------------------------------------------------------------
     if enabled("compare_sst"):
