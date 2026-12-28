@@ -146,21 +146,9 @@ PREPROCESS_STEPS = {
 }
 BUILD_STEPS       = {"build_executables"}
 RUN_PHASE_STEPS   = {"setup_run", "submit_run"}
-POSTPROCESS_STEPS = {
-    "plot_outputs", "plot_outputs_ww3", "station_skill", "wave_skill",
-    "plot_river_flow",
-    "download_coops", "download_ndbc", "compare_sst",
-    "download_sst", "diag_run_plots",
-    "download_argo", "collocate_argo", "plot_argo",
-    "download_altimetry", "collocate_altimetry", "plot_altimetry",
-    "download_seaice", "compare_seaice",
-    "download_icesat2", "collocate_icesat2",
-    "download_gliders", "collocate_gliders",
-    "download_cold_pool_obs", "cold_pool",
-    "plot_transects",
-    "download_coops_harcon", "tidal_analysis",
-    "download_adt", "compare_geostrophy",
-}
+# Phase 5 steps: the evaluation registry (one entry per step).
+from coho.evaluation.registry import NAMES as _EVAL_STEPS  # noqa: E402
+POSTPROCESS_STEPS = set(_EVAL_STEPS)
 _STEPS_BY_PHASE = {
     "build":       BUILD_STEPS,
     "setup":       SETUP_STEPS,
@@ -491,24 +479,9 @@ def reset_sentinels(cfg: dict):
 
     # --- Postprocessing sentinels (in P{pid}/ topic subdirs) ---
     pdir = mdir / f"P{pid}"
-    for subdir, sentinels in [
-        (f"P{pid}_plot_outputs",   ["plot_outputs.done",   ".frames_done"]),
-        (f"P{pid}_compare_sst",    ["compare_sst.done",    ".frames_done"]),
-        (f"P{pid}_station_skill",  ["station_skill.done",
-                                    "wave_skill.done"]),
-        (f"P{pid}_plot_outputs_ww3", ["plot_outputs_ww3.done",
-                                      ".ww3_frames_done"]),
-        (f"P{pid}_collocate_argo", ["collocate_argo.done", ".daily_done",
-                                    "plot_argo.done"]),
-        (f"P{pid}_collocate_altimetry", ["collocate_altimetry.done",
-                                         ".daily_done", "plot_altimetry.done"]),
-        (f"P{pid}_collocate_icesat2", ["collocate_icesat2.done"]),
-        (f"P{pid}_collocate_gliders", ["collocate_gliders.done"]),
-        (f"P{pid}_cold_pool", ["cold_pool.done"]),
-        (f"P{pid}_transects", ["transects.done", ".frames_done"]),
-        (f"P{pid}_tides", ["tides.done"]),
-        (f"P{pid}_geostrophy", ["geostrophy.done"]),
-    ]:
+    from coho.evaluation.registry import sentinels as _eval_sentinels
+    for folder, sentinels in _eval_sentinels():
+        subdir = f"P{pid}_{folder}"
         for name in sentinels:
             _remove(pdir / subdir / name)
 
@@ -539,8 +512,15 @@ def reset_sentinels(cfg: dict):
 # =============================================================================
 
 def main():
+    # `coho compare <mode> ...`: side-by-side comparison of finished runs
+    # (coho.compare; the same as utils/compare_runs.py).
+    if len(sys.argv) > 1 and sys.argv[1] == "compare":
+        from coho.compare.cli import main as compare_main
+        return compare_main(sys.argv[2:])
     parser = argparse.ArgumentParser(
         prog="coho",
+        epilog="Compare finished runs: coho compare <mode> --help "
+               "(maps, timeseries, sst, tides, geostrophy, ...)",
         description="NOS-COHO orchestrator "
                     "(build / setup / preprocess / run / postprocess; "
                     "model selected via "

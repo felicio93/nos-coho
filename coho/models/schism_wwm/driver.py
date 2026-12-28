@@ -54,11 +54,3 @@ class SchismWwmDriver(SchismDriver):
             run_submit_run(self.cfg)
         else:
             print("[SKIP] submit_run")
-
-    def postprocess(self, only: Optional[str] = None):
-        # Use WWM-specific postprocess dispatcher which inherits
-        # all SCHISM steps and adds wave_skill.
-        from coho.models.schism_wwm.postprocess import (
-            postprocess_phase,
-        )
-        postprocess_phase(self.cfg, self.config_dir, only=only)

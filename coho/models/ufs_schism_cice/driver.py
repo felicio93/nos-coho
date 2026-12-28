@@ -54,16 +54,6 @@ class UfsSchismCiceDriver(UfsSchismDriver):
             print("[SKIP] gen_ice_in")
         return _slurm_jobs
 
-    def postprocess(self, only: Optional[str] = None):
-        """The SCHISM postprocessing (old I/O outputs) plus the sea-ice
-        comparison with NOAA/NSIDC, reading the CICE history."""
-        from coho.models.schism_mice.postprocess.seaice_steps import (
-            ICE_STEPS, run_seaice_steps,
-        )
-        if only not in ICE_STEPS:
-            super().postprocess(only=only)
-        run_seaice_steps(self.cfg, self.config_dir, only=only)
-
     def run(self, only: Optional[str] = None):
         self._warn_no_run_diagnostics()
         if self.enabled("setup_run", only):

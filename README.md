@@ -91,7 +91,7 @@ flowchart TB
   end
   subgraph POST["Postprocess"]
     direction TB
-    o1["field GIFs · tide gauges · buoys · satellite SST · Argo"]:::schism ~~~ o2["wave skill · altimetry (WWM, WW3)"]:::wave ~~~ o3["ice concentration vs NSIDC (MICE, CICE)"]:::ice
+    o1["field GIFs · transects · tide gauges and tides · buoys · satellite SST · Argo · gliders · cold pool · geostrophic currents"]:::schism ~~~ o2["wave skill · altimetry (WWM, WW3)"]:::wave ~~~ o3["ice concentration vs NSIDC · ICESat-2 freeboard (MICE, CICE)"]:::ice
   end
   IN --> BUILD --> SETUP --> PRE --> RUN --> POST
   classDef user fill:#FFFFFF,stroke:#071A31,stroke-dasharray:4 3,stroke-width:2px,color:#071A31
@@ -122,7 +122,8 @@ flowchart TB
 | Setup | `coho --run --phase setup` | vertical grid, partition, property files, wave meshes, mesh diagnostics |
 | Preprocess | `coho --run` | HYCOM, ERA5 and GloFAS downloads; boundary, initial, nudging, atmospheric and river inputs |
 | Run | `coho --run --phase run` | run folders, SLURM submission, hotstart chaining between groups |
-| Postprocess | `coho --run --phase postprocess` | field GIFs, station skill (CO-OPS, NDBC), satellite SST, Argo profiles, altimetry, sea ice, river source maps |
+| Postprocess | `coho --run --phase postprocess` | field GIFs and vertical sections; station skill (CO-OPS, NDBC) and tidal analysis; satellite SST, Argo, gliders, the cold pool, geostrophic currents vs altimetry; wave skill and altimetry; sea ice vs NSIDC and ICESat-2; river source maps |
+| Compare | `coho compare <mode>` | finished runs side by side: maps, stations, SST, tides, currents, waves, sea ice, ... |
 
 Downloads run on the DTN (Hercules) or the login nodes (Gaea); the heavy
 steps run as SLURM jobs. Every step writes a `.done` marker, so an
@@ -199,15 +200,20 @@ COHO/                                   project_dir: one folder holds all projec
     |   |-- R00_202411/                 hotstart.nc -> R00_202410/outputs/hotstart_it=N.nc
     |   `-- ...
     |
-    |-- obs/                            observations: tide gauges, buoys, satellite SST,
-    |                                   Argo, altimetry, sea-ice concentration
+    |-- obs/                            observations: tide gauges (+ NOAA tidal constants),
+    |                                   buoys, satellite SST, Argo, gliders, altimetry,
+    |                                   sea-ice concentration, ICESat-2
     |-- P00/                            postprocessing products
     |   |-- P00_plot_outputs/           field GIFs
     |   |-- P00_station_skill/          model vs tide gauges and buoys
     |   |-- P00_compare_sst/            model vs satellite SST
     |   |-- P00_collocate_argo/         model vs Argo profiles
     |   |-- P00_collocate_altimetry/    waves vs satellite altimetry
-    |   `-- ...seaice                   ice concentration vs NSIDC
+    |   |-- P00_tides/                  tidal maps, tidal constituents vs CO-OPS and NOAA
+    |   |-- P00_geostrophy/             surface geostrophic currents vs altimetry
+    |   |-- P00_transects/              vertical sections along fix/transect*.bp
+    |   |-- P00_compare_seaice/         ice concentration vs NSIDC
+    |   `-- ...                         gliders, cold pool, ICESat-2, river sources
     |-- D00/                            diagnostic plots (mesh, inputs, during the run)
     `-- logs/                           coho and SLURM logs
 ```
@@ -224,7 +230,10 @@ coho --setup-envs --config <project>/config   # on the DTN: creates coho_plot
 ```
 
 ERA5 and GloFAS downloads need a Copernicus key in `~/.cdsapirc`; tides need
-the TPXO9 files (`~/.local/share/tpxo/`).
+the TPXO9 files (`~/.local/share/tpxo/`). Optional evaluation steps need their
+own logins: ICESat-2 a NASA Earthdata Login (`~/.netrc`), the geostrophic
+currents a Copernicus Marine account (`copernicusmarine login`, a different
+account from the CDS key).
 
 ## Quick start
 
@@ -240,13 +249,18 @@ coho --run --phase all --config $CFG    # build -> setup -> preprocess -> run ->
 ## Documentation
 
 - [User guide](docs/user_guide.md): configuration, steps by phase, run
-  management, postprocessing, utilities, troubleshooting.
+  management, [evaluation](docs/guide/evaluation/index.md) (one page per
+  topic), utilities, troubleshooting, and the
+  [package architecture](docs/guide/architecture.md) (adding a model or an
+  evaluation step).
 - [Gaea tutorial](tutorials/gaea.md): for new users. One SCHISM year run on
   the Alaska mesh (M10), then the five coupled variants (WWM, MICE, UFS,
   UFS+WW3, UFS+CICE) made from it.
 - [Hercules tutorial](tutorials/hercules.md): every step of a project in
   detail, phase by phase.
 - [`templates/`](templates/): the starting configuration of every model.
+- Tests: `pip install -e ".[test]"` then `pytest` (no HPC needed; also run by
+  GitHub Actions on every push).
 
 ## Author
 

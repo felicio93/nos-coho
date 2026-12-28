@@ -26,7 +26,6 @@ from coho.models.base import ModelDriver
 from coho.models.schism.driver import SchismDriver, _na
 
 _NO_HYCOM = "2D barotropic: tides-only boundary, cold start, no HYCOM inputs"
-_NO_TS    = "2D barotropic: no temperature/salinity computed"
 
 
 class Schism2dDriver(SchismDriver):
@@ -46,27 +45,9 @@ class Schism2dDriver(SchismDriver):
         "gen_nudge":          _NO_HYCOM,
         "plot_hycom_outputs": _NO_HYCOM,
     }
-    na_post_steps = {
-        "download_sst":       _NO_TS,
-        "compare_sst":        _NO_TS,
-        "download_argo":      _NO_TS,
-        "collocate_argo":     _NO_TS,
-        "plot_argo":          _NO_TS,
-    }
 
     def run(self, only: Optional[str] = None):
         from coho.models.schism.run.run_manager import run_phase
         from coho.models.schism_2d.run.setup_run import profile
         run_phase(self.cfg, self.config_dir, only=only,
                   profile=profile(self.cfg))
-
-    def postprocess(self, only: Optional[str] = None):
-        cfg = dict(self.cfg)
-        for step, reason in self.na_post_steps.items():
-            if ModelDriver.enabled(self, step, only):
-                _na(step, reason)
-            cfg[step] = False
-        if only in self.na_post_steps:
-            return
-        from coho.models.schism.postprocess import postprocess_phase
-        postprocess_phase(cfg, self.config_dir, only=only)

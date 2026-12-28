@@ -302,16 +302,6 @@ class SchismDriver(ModelDriver):
         run_phase(self.cfg, self.config_dir, only=only)
 
     # -------------------------------------------------------------------------
-    # Phase 5 — Post-processing
-    # -------------------------------------------------------------------------
-    def postprocess(self, only: Optional[str] = None):
-        from coho.models.schism.postprocess import (
-            postprocess_phase,
-        )
-        postprocess_phase(
-            self.cfg, self.config_dir, only=only)
-
-    # -------------------------------------------------------------------------
     # Internal helpers
     # -------------------------------------------------------------------------
     def _preprocess_compat_warning(self, only):

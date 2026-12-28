@@ -93,15 +93,6 @@ class SchismMiceDriver(SchismDriver):
 
         return slurm_jobs
 
-    def postprocess(self, only: Optional[str] = None):
-        from coho.models.schism_mice.postprocess.seaice_steps import (
-            ICE_STEPS, run_seaice_steps,
-        )
-        if only not in ICE_STEPS:
-            from coho.models.schism.postprocess import postprocess_phase
-            postprocess_phase(self.cfg, self.config_dir, only=only)
-        run_seaice_steps(self.cfg, self.config_dir, only=only)
-
     def run(self, only: Optional[str] = None):
         from coho.models.schism.run.run_manager import run_phase
         from coho.models.schism_mice.run.setup_run import profile

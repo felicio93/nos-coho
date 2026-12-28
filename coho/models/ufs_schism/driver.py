@@ -395,13 +395,3 @@ class UfsSchismDriver(ModelDriver):
             run_phase,
         )
         run_phase(self.cfg, self.config_dir, only=only)
-
-    # -------------------------------------------------------------------------
-    # Phase 5
-    # -------------------------------------------------------------------------
-    def postprocess(self, only: Optional[str] = None):
-        from coho.models.schism.postprocess import (
-            postprocess_phase,
-        )
-        postprocess_phase(
-            self.cfg, self.config_dir, only=only)

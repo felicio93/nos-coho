@@ -42,15 +42,3 @@ class SchismWwmMiceDriver(SchismMiceDriver):
         from coho.models.schism_wwm_mice.run.setup_run import profile
         run_phase(self.cfg, self.config_dir, only=only,
                   profile=profile(self.cfg))
-
-    def postprocess(self, only: Optional[str] = None):
-        from coho.models.schism_mice.postprocess.seaice_steps import (
-            ICE_STEPS, run_seaice_steps,
-        )
-        if only not in ICE_STEPS:
-            # SCHISM steps + wave_skill and altimetry (SCHISM+WWM dispatcher)
-            from coho.models.schism_wwm.postprocess import (
-                postprocess_phase,
-            )
-            postprocess_phase(self.cfg, self.config_dir, only=only)
-        run_seaice_steps(self.cfg, self.config_dir, only=only)

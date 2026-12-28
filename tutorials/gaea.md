@@ -146,6 +146,8 @@ the new code is used at once.
 | EWDS access | GloFAS river discharge | same Copernicus login; accept the GloFAS licence at ewds.climate.copernicus.eu (coho switches the URL itself) |
 | TPXO9 tide files | tides at the open boundaries, ice mask | `h_tpxo9.v1.nc` and `u_tpxo9.v1.nc` from tpxo.net, in `~/.local/share/tpxo/` (or set `TPXO_ELEVATION` / `TPXO_VELOCITY` to their paths). Ask the team for the shared copy |
 | ESA CCI FTP account (optional) | satellite wave heights for the wave models' postprocessing | free at eftp.ifremer.fr; `export CCI_FTP_USER=... CCI_FTP_PASS=...` from a file only you can read (`chmod 600`), sourced in `~/.bashrc` |
+| NASA Earthdata Login (optional) | ICESat-2 freeboard for the ice models (`download_icesat2`) | free at urs.earthdata.nasa.gov; a `~/.netrc` line `machine urs.earthdata.nasa.gov login <user> password <pw>` (`chmod 600 ~/.netrc`) |
+| Copernicus Marine account (optional) | gridded altimetry for the geostrophic currents (`download_adt`) | free at marine.copernicus.eu (not the CDS key); once: `copernicusmarine login` in coho_main, which saves the credentials in `~/.copernicusmarine/` |
 
 Keep `~/.cdsapirc` private: `chmod 600 ~/.cdsapirc`.
 
@@ -498,6 +500,36 @@ The ice runs (M12 SCHISM+MICE, M15 UFS SCHISM+CICE) compare through their
 ```bash
 $PY utils/compare_runs.py seaice --root $R --runs 12 15 --labels "SCHISM+MICE" "UFS SCHISM+CICE" --out $R/compare/M12_M15
 ```
+`utils/compare_runs.py` is the same as `coho compare <mode>` (the command
+needs the plotting packages in the environment where `coho` is installed).
+
+### More evaluation: tides, currents, sections, cold pool, gliders, ICESat-2
+
+These steps are off in the templates; switch them on in `steps.yaml`, or run
+one with `--only` (the settings are in `postprocess.yaml`, documented inline;
+the [evaluation pages](../docs/guide/evaluation/index.md) describe each). All
+read the finished run, so they can be added at any time:
+```bash
+CFG=$R/M10/config
+# tides: NOAA constants (login node), then maps + CO-OPS stations (SLURM)
+coho --run --phase postprocess --only download_coops_harcon --config $CFG
+coho --run --phase postprocess --only tidal_analysis        --config $CFG
+# geostrophic currents vs altimetry (after tidal_analysis, which removes the tides;
+# Copernicus Marine account; set geostrophy_obs_dir to one shared folder)
+coho --run --phase postprocess --only download_adt          --config $CFG
+coho --run --phase postprocess --only compare_geostrophy    --config $CFG
+# vertical sections: put fix/transect_<name>.bp files first
+coho --run --phase postprocess --only plot_transects        --config $CFG
+# cold pool (Bering shelf example settings in the template), gliders, ICESat-2 (ice models)
+coho --run --phase postprocess --only cold_pool             --config $CFG
+coho --run --phase postprocess --only collocate_gliders     --config $CFG
+```
+Several runs of one domain can share the downloaded observations: point
+`geostrophy_obs_dir`, `cold_pool_obs_dir`, `gliders_obs_dir` or
+`tides_harcon_dir` of each run's `postprocess.yaml` at one folder and download
+once. Then compare the runs, e.g. `coho compare tides --root $R --runs 10 20
+--out $R/compare/tides_M10_M20` (`tides`, `geostrophy`, `coldpool`, `gliders`,
+`icesat2`).
 `maps --vars all --runs 12 15` draws the ice fields side by side as well
 (MICE from `out2d`, CICE from its daily history on the mesh).
 `maps --vars all` on M11 and M14 also draws the wave fields side by side

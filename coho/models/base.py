@@ -39,9 +39,11 @@ class ModelDriver(ABC):
     def run(self, only: Optional[str] = None):
         raise NotImplementedError
 
-    @abstractmethod
     def postprocess(self, only: Optional[str] = None):
-        raise NotImplementedError
+        """Phase 5, the same for every model: the steps of
+        coho.evaluation.registry that apply to this model_type."""
+        from coho.evaluation import postprocess_phase
+        postprocess_phase(self.cfg, self.config_dir, only=only)
 
 
 def make_driver(cfg: dict, config_dir: Path) -> ModelDriver:

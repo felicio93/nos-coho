@@ -102,15 +102,3 @@ class UfsSchismWw3Driver(UfsSchismDriver):
             run_submit_run(self.cfg)
         else:
             print("[SKIP] submit_run")
-
-    # -------------------------------------------------------------------------
-    # Phase 5 — Post-processing
-    # Uses UFS-SCHISM+WW3 postprocess dispatcher which inherits all SCHISM
-    # Phase 5 steps and adds wave_skill + altimetry collocation.
-    # -------------------------------------------------------------------------
-    def postprocess(self, only: Optional[str] = None):
-        from coho.models.ufs_schism_ww3.postprocess import (
-            postprocess_phase,
-        )
-        postprocess_phase(
-            self.cfg, self.config_dir, only=only)

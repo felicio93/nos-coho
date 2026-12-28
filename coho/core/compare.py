@@ -30,10 +30,6 @@ def skill(obs, mod) -> dict:
 
 
 def plot_lon(cfg: dict, lon):
-    """Longitudes in the domain's convention (domain.yaml lon_reference:
-    '360' -> 0..360, else -180..180), so a domain across the dateline (or
-    the Greenwich meridian) plots in one piece."""
-    lon = np.asarray(lon, dtype=float)
-    if str(cfg.get("lon_reference", "180")) == "360":
-        return lon % 360.0
-    return ((lon + 180.0) % 360.0) - 180.0
+    """Longitudes in the domain's convention (coho.core.geo.domain_lon)."""
+    from coho.core.geo import domain_lon
+    return domain_lon(cfg, lon)

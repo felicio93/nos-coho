@@ -45,26 +45,11 @@ from coho.core.scaffold import (  # noqa: E402
 )
 
 TEMPLATES = ROOT / "templates"
-MODELS = ("schism", "schism_2d", "schism_wwm", "ufs_schism", "ufs_schism_ww3")
+# Which models each step applies to: one table for the whole package.
+from coho.core import steps as STEP_TABLE  # noqa: E402
 
-UFS = {"ufs_schism", "ufs_schism_ww3"}
-WAVES = {"schism_wwm", "ufs_schism_ww3"}
-
-UFS_STEPS = {
-    "gen_datm", "plot_datm", "gen_esmf_mesh", "gen_datm_in",
-    "gen_datm_streams", "copy_fd_ufs", "copy_noahmptable",
-    "gen_model_configure", "copy_modulefiles", "gen_ufs_configure",
-}
-WWM_STEPS = {"gen_wwmbnd", "gen_wwminput"}
-WW3_STEPS = {"gen_ww3_mesh", "gen_ww3_points", "gen_ww3_shel", "gen_ww3_ounp",
-             "plot_outputs_ww3"}
-WAVE_STEPS = {"wave_skill", "download_altimetry", "collocate_altimetry",
-              "plot_altimetry"}
-# Steps a 2D barotropic model does not have (Schism2dDriver reports them N/A).
-NOT_2D_STEPS = {"gen_vgrid", "replicate_fix", "gen_nudge_gr3", "download_hycom", "aggregate_hycom",
-                "plot_hycom", "gen_estuary", "gen_hotstart", "gen_3Dth",
-                "gen_nudge", "plot_hycom_outputs", "download_sst",
-                "compare_sst", "download_argo", "collocate_argo", "plot_argo"}
+MODELS = STEP_TABLE.MODEL_TYPES
+UFS = STEP_TABLE.UFS
 
 DEAD_KEYS = {
     "combine_diag_nranks", "combine_diag_walltime", "compare_sst_max_ntasks",
@@ -74,13 +59,14 @@ DEAD_KEYS = {
 
 SCHISM_KEYS = {
     "estuary_temp", "estuary_sal", "outside_temp", "outside_sal",
-    "open_boundary_flags", "tobc", "sobc", "vobc", "tidal_constituents",
+    "open_boundary_flags", "tobc", "sobc", "tidal_constituents",
     "tidal_cutoff_depth", "open_boundaries", "hycom_dt", "hycom_lon_shift",
     "nudge_stride",
     "nbin", "mne_bin", "chain_hotstart",
 }
 # schism_2d.yaml keys (it does not repeat the HYCOM/T-S SCHISM keys)
-SCHISM_2D_KEYS = {"open_boundary_flags", "vobc", "tidal_constituents",
+# (vobc is optional everywhere: only ifltype -4/-5 needs it.)
+SCHISM_2D_KEYS = {"open_boundary_flags", "tidal_constituents",
                   "tidal_cutoff_depth", "chain_hotstart", "constant_gr3"}
 MODEL_KEYS = {
     "schism": set(),
@@ -101,6 +87,9 @@ MODEL_KEYS["ufs_schism_ww3"] = MODEL_KEYS["ufs_schism"] | {
     "wav_pio_rearranger", "wav_pio_root", "ww3_point_output_dt",
     "ww3_fix_files", "chain_ww3_restart",
 }
+MODEL_KEYS["schism_mice"] = MODEL_KEYS["schism"]
+MODEL_KEYS["schism_wwm_mice"] = MODEL_KEYS["schism_wwm"]
+MODEL_KEYS["ufs_schism_cice"] = MODEL_KEYS["ufs_schism"]
 BUILD_KINDS = {
     "schism": {"schism", "hycom_utils", "combine_hotstart", "partition_tools"},
     "schism_2d": {"schism", "combine_hotstart", "partition_tools"},
@@ -110,7 +99,11 @@ BUILD_KINDS = {
     "ufs_schism_ww3": {"ufs", "hycom_utils", "combine_hotstart",
                        "combine_output_mpi", "partition_tools"},
 }
-EXE_KEY = {"schism": "schism", "schism_2d": "schism_2d",
+BUILD_KINDS["schism_mice"] = BUILD_KINDS["schism"]
+BUILD_KINDS["schism_wwm_mice"] = BUILD_KINDS["schism_wwm"]
+BUILD_KINDS["ufs_schism_cice"] = BUILD_KINDS["ufs_schism"]
+EXE_KEY = {"schism": "schism", "schism_2d": "schism_2d", "schism_mice": "schism_mice",
+           "schism_wwm_mice": "schism_wwm_mice", "ufs_schism_cice": "ufs_schism_cice",
            "schism_wwm": "schism_wwm",
            "ufs_schism": "ufs_schism", "ufs_schism_ww3": "ufs_schism_ww3"}
 
@@ -119,23 +112,7 @@ ALL_STEPS = (orch.BUILD_STEPS | orch.SETUP_STEPS | orch.PREPROCESS_STEPS
 
 
 def step_applies(step: str, model: str) -> bool:
-    if model == "schism_2d" and step in NOT_2D_STEPS:
-        return False
-    if step == "gen_constant_gr3":
-        return True          # every model (UFS included since 2026-12)
-    if step == "gen_partition":
-        return model not in UFS
-    if step in UFS_STEPS:
-        return model in UFS
-    if step in WWM_STEPS:
-        return model == "schism_wwm"
-    if step in WW3_STEPS:
-        return model == "ufs_schism_ww3"
-    if step in WAVE_STEPS:
-        return model in WAVES
-    if step == "diag_run_plots":
-        return model in ("schism", "schism_2d")
-    return True
+    return STEP_TABLE.applies(step, model)
 
 
 def check_vgrid_examples(path: Path) -> list:

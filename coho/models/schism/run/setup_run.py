@@ -283,7 +283,7 @@ def _render_diag_sbatch(cfg: dict, mdir: Path, rdir: Path,
         "PY":                 env_python(cfg, "diag_run_plots",
                                          default="coho_plot"),
         "SCRIPT":             (
-            "-m coho.models.schism.postprocess.diag_run"),
+            "-m coho.evaluation.fields.diag_run"),
         "CONFIG_DIR":         str(config_dir),
         "DIAG_VARS_MANIFEST": str(manifest_path),
     }

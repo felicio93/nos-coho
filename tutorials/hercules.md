@@ -963,6 +963,11 @@ Another project's downloads can be used by linking its folder:
 ## 11. Phase 5 extras — Argo, waves and altimetry
 
 These steps are configured in `postprocess.yaml` (keys documented inline).
+More evaluation steps (tidal analysis, geostrophic currents vs altimetry,
+vertical sections, the cold pool, gliders, ICESat-2) are described in the
+[evaluation pages](../docs/guide/evaluation/index.md) of the user guide; the
+[Gaea tutorial](gaea.md#more-evaluation-tides-currents-sections-cold-pool-gliders-icesat-2)
+shows the commands, which are the same here.
 
 ```bash
 # Argo float profiles vs model T/S (all models)

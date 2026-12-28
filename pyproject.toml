@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nos-coho"
-version = "0.2.0"
+version = "0.3.0"
 description = "NOS-COHO (Coupled Ocean Hindcast Orchestrator): builds, sets up, runs and evaluates SCHISM hindcasts, standalone or coupled to waves and sea ice, in or outside UFS-Coastal."
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 authors = [
     { name = "Felicio Cassalho", email = "felicio.cassalho@noaa.gov" },
 ]
@@ -17,15 +17,18 @@ dependencies = [
 ]
 
 # Optional dependency groups. These mirror the conda environments the
-# workflow uses on Hercules (coho_main / coho_plot). They are declared here for
-# documentation and for non-conda installs; on Hercules the conda envs remain
+# workflow uses on Hercules and Gaea (coho_main / coho_plot). They are declared here for
+# documentation and for non-conda installs; on the HPCs the conda envs remain
 # the source of truth (see coho/core/environment.py).
 [project.optional-dependencies]
-download = ["cdsapi", "netCDF4", "xarray", "scipy", "numpy"]
-plot = ["xarray", "matplotlib", "cartopy", "imageio", "netCDF4", "pandas", "numpy"]
-# Argo profile collocation via OCSTrack (used by the download_argo /
-# collocate_argo Phase-5 steps). gsw gives accurate pressure->depth.
-collocate = ["ocstrack", "gsw", "xarray", "netCDF4", "numpy", "scipy"]
+download = ["cdsapi", "netCDF4", "xarray", "scipy", "numpy", "copernicusmarine", "earthaccess", "h5py"]
+plot = ["xarray", "matplotlib", "cartopy", "imageio", "netCDF4", "pandas", "numpy", "scipy", "utide"]
+# Observation collocation via OCSTrack (Argo, gliders, ICESat-2, altimetry).
+# gsw gives accurate pressure->depth.
+collocate = ["ocstrack>=1.3.1", "gsw", "h5py", "xarray", "netCDF4", "numpy", "scipy"]
+# Unit tests (no HPC needed): pip install -e ".[test]" && pytest
+test = ["pytest", "pytest-cov", "xarray", "netCDF4", "numpy", "scipy", "pandas", "matplotlib",
+        "imageio", "utide"]
 
 [project.scripts]
 coho = "coho.orchestrator:main"
@@ -37,23 +40,19 @@ Repository = "https://github.com/felicio93/nos-coho"
 include = ["coho*"]
 
 [tool.setuptools.package-data]
-# Ship the SLURM templates that live inside the model packages.
+# SLURM templates of every package that has them (models, evaluation steps).
+"*" = ["templates/slurm/*.sbatch"]
 "coho.build" = [
   "machines/*.yaml",
   "machines/*.lua",
   "machines/SCHISM.local.*",
   "templates/*.sbatch",
+  "patches/*.patch",
 ]
 "coho.models.schism" = [
-  "templates/slurm/*.sbatch",
   "templates/auto_hotstart.py",
 ]
-"coho.models.ufs_schism" = [
-  "templates/slurm/*.sbatch",
-]
-"coho.models.schism_wwm" = [
-  "templates/slurm/*.sbatch",
-]
-"coho.models.ufs_schism_ww3" = [
-  "templates/slurm/*.sbatch",
-]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::PendingDeprecationWarning", "ignore::DeprecationWarning"]
