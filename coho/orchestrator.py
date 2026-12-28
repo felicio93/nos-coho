@@ -158,6 +158,7 @@ POSTPROCESS_STEPS = {
     "download_gliders", "collocate_gliders",
     "download_cold_pool_obs", "cold_pool",
     "plot_transects",
+    "download_coops_harcon", "tidal_analysis",
 }
 _STEPS_BY_PHASE = {
     "build":       BUILD_STEPS,
@@ -504,6 +505,7 @@ def reset_sentinels(cfg: dict):
         (f"P{pid}_collocate_gliders", ["collocate_gliders.done"]),
         (f"P{pid}_cold_pool", ["cold_pool.done"]),
         (f"P{pid}_transects", ["transects.done", ".frames_done"]),
+        (f"P{pid}_tides", ["tides.done"]),
     ]:
         for name in sentinels:
             _remove(pdir / subdir / name)

@@ -129,3 +129,5 @@ collocate_gliders: true   # Glider depth bins vs the model at their own time, po
 download_cold_pool_obs: false   # DTN: station bottom temperatures (cold_pool_obs_url) -> cold_pool_obs_dir
 cold_pool:              false   # Bottom temperature on the shelf, cold pool area, maps, vs observations -> P{ID}
 plot_transects:         false   # Vertical sections along fix/transect*.bp (MPI frames + GIFs) -> P{ID}/P{ID}_transects
+download_coops_harcon:  false   # DTN: NOAA harmonic constants of the CO-OPS stations -> obs/coops_harcon
+tidal_analysis:         false   # Tidal maps + CO-OPS stations vs observations and NOAA constants -> P{ID}/P{ID}_tides

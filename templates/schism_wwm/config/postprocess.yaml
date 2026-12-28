@@ -355,6 +355,43 @@ transects_dpi: 150
 transects_fps: 4
 
 # =============================================================================
+# download_coops_harcon / tidal_analysis — tidal harmonic analysis
+# =============================================================================
+# Least squares with UTide's nodal corrections and astronomical arguments at
+# every time; amplitudes (m) and Greenwich phase lags (degrees, UTC), the
+# convention of NOAA's published constants (phase_GMT). Constituents the
+# window cannot separate (Rayleigh criterion) are dropped with a message: a
+# year resolves the default list; a month does not (K2, P1, NU2, MU2, L2).
+# Maps (tides_maps): a SLURM array over blocks of nodes fits every node's
+# water level (out2d / schout, values on the hour, dry times left out), then
+# one job draws the amplitude with cotidal lines for tides_map_constituents
+# (whole mesh and every plot_zooms box). Stations: the CO-OPS water-level
+# stations of fix/station.in (download_coops data and the model station
+# output, at the same hours) are fitted the same way and compared, and with
+# NOAA's constants (download_coops_harcon). Outputs in P{ID}/P{ID}_tides/:
+# tidal_constants.nc, map_<C>.jpg, tides_stations.csv, tides_summary.csv,
+# tides_amplitude.jpg, tides_phase.jpg, tides_error_map_<C>.jpg.
+tides_constituents: null         # null = M2 S2 N2 K2 K1 O1 P1 Q1 2N2 NU2 MU2 L2 M4 MS4 MN4 M6
+tides_start: null                # null = start_date (set it to skip a spin-up)
+tides_end:   null                # null = end_date
+tides_rayleigh: 1.0              # Rayleigh criterion
+tides_latitude: null             # for the satellite corrections; null = middle of the domain
+tides_min_fraction: 0.8          # a node / station needs this share of the times (wet, no gap)
+tides_maps: true                 # false = stations only
+tides_map_chunks: 24             # SLURM array tasks over the nodes
+tides_map_every_hours: 1         # output times used for the maps (on the hour)
+tides_map_constituents: [M2, S2, N2, K1, O1]   # maps drawn (all constituents are in tidal_constants.nc)
+tides_map_cmap: turbo
+tides_phase_interval: 30         # degrees between cotidal lines
+tides_station_step: 1h           # station series sampled at every full step ...
+tides_station_tolerance: 10min   # ... from the nearest value within this
+tides_min_amplitude: 0.01        # m; phase statistics only where the observed amplitude reaches this
+tides_harcon_dir: null           # null = M{ID}/obs/coops_harcon; one shared folder for several runs
+tides_label: null                # plot label; null = M{ID}
+tides_workers: 8
+tides_dpi: 150
+
+# =============================================================================
 # Satellite altimetry collocation (SCHISM+WWM / UFS-SCHISM+WW3 Hs vs satellite Hs)
 # =============================================================================
 # Source: 'cci' (default, IFREMER FTP) or 'coastwatch' (NOAA STAR)

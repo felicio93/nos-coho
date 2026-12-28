@@ -117,6 +117,30 @@ def postprocess_phase(cfg: dict, config_dir,
         print("[SKIP] plot_transects")
 
     # ----------------------------------------------------------------
+    # download_coops_harcon (DTN) / tidal_analysis (SLURM)
+    # ----------------------------------------------------------------
+    if enabled("download_coops_harcon"):
+        if not on_dtn:
+            _dtn_skip("download_coops_harcon")
+        else:
+            print("[STEP] download_coops_harcon")
+            from coho.models.schism.postprocess.tides import (
+                run_download_coops_harcon,
+            )
+            run_download_coops_harcon(cfg)
+    else:
+        print("[SKIP] download_coops_harcon")
+
+    if enabled("tidal_analysis"):
+        print("[STEP] tidal_analysis")
+        from coho.models.schism.postprocess.submit_tides import (
+            submit_tidal_analysis,
+        )
+        submit_tidal_analysis(cfg, config_dir)
+    else:
+        print("[SKIP] tidal_analysis")
+
+    # ----------------------------------------------------------------
     # compare_sst
     # ----------------------------------------------------------------
     if enabled("compare_sst"):

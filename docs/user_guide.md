@@ -924,6 +924,7 @@ the interactive config steps that read their output (only when no `--only`).
 | `download_gliders`, `collocate_gliders` | DTN / SLURM (group array + merge) | all but 2 |
 | `download_cold_pool_obs`, `cold_pool` | DTN / SLURM (group array + analysis) | all but 2 |
 | `plot_transects` | SLURM (MPI frames + GIF) | all but 2 |
+| `download_coops_harcon`, `tidal_analysis` | DTN / SLURM (node-block array + analysis) | all |
 | `wave_skill` | interactive | W, R |
 | `download_altimetry`, `collocate_altimetry`, `plot_altimetry` | DTN / SLURM / interactive | W, R |
 | `plot_outputs_ww3` | SLURM | R |
@@ -1091,6 +1092,34 @@ Configured in `postprocess.yaml`. All field plots overlay the 200 m and
    `gliders_obs_dir` (default `M{ID}/obs/gliders`; several runs can share
    one folder). `utils/compare_runs.py gliders` compares runs on their
    common points.
+5a0. **`download_coops_harcon` -> `tidal_analysis`** (all models, off by
+   default): tidal harmonic analysis of the water level. Least squares with
+   UTide's nodal corrections and astronomical arguments at every time
+   (`coho/core/tides.py`; checked against `utide.solve` and against NOAA's
+   published constants at Adak): amplitudes in m, Greenwich phase lags in
+   degrees (UTC), as NOAA's `phase_GMT`. `tides_constituents` (default
+   M2 S2 N2 K2 K1 O1 P1 Q1 2N2 NU2 MU2 L2 M4 MS4 MN4 M6) is cut to what the
+   window can separate (Rayleigh criterion, with a message: a year keeps all,
+   a month drops K2, P1, NU2, MU2, L2); `tides_start` skips a spin-up.
+   **Maps** (`tides_maps`): a SLURM array over `tides_map_chunks` blocks of
+   nodes fits every node's water level from out2d / schout (values on the
+   hour, dry times left out, nodes valid less than `tides_min_fraction` of
+   the time blank), then one job writes `tidal_constants.nc` (amplitude,
+   phase per node and constituent) and `map_<C>.jpg` for
+   `tides_map_constituents` (amplitude, cotidal lines every
+   `tides_phase_interval` degrees, also for every `plot_zooms` box).
+   **Stations**: the CO-OPS water-level stations of `fix/station.in`
+   (`download_coops` data and the model station output, sampled at the same
+   full hours) are fitted the same way: `tides_stations.csv` (observed,
+   model and NOAA amplitude and phase, differences, complex error),
+   `tides_summary.csv` per constituent (phase statistics only where the
+   observed amplitude reaches `tides_min_amplitude`), scatter plots
+   (`tides_amplitude.jpg`, `tides_phase.jpg`) and error maps
+   (`tides_error_map_<C>.jpg`). `download_coops_harcon` gets NOAA's
+   constants to `obs/coops_harcon/` (`tides_harcon_dir` to share them).
+   Needs `utide` in coho_main and coho_plot. `utils/compare_runs.py tides`
+   compares runs on their common stations: summary, error bars per
+   constituent, per-station amplitude and phase, maps side by side.
 5a1. **`plot_transects`** (all with 3D output, off by default): vertical
    sections along transects as frames and GIFs. Put SCHISM build-point
    files in `fix/` named `transect_<name>.bp` (first line: number of points,

@@ -178,12 +178,13 @@ ENV_SPECS = {
         # 1.3.1: contiguous node-block reads (glider collocation ~7x faster).
         # earthaccess + h5py: download_icesat2 (NASA Earthdata search and
         # download, ATL10 HDF5).
-        "pip_packages": ["ocstrack>=1.3.1", "earthaccess", "h5py"],
+        # utide: tidal harmonic analysis (tidal_analysis).
+        "pip_packages": ["ocstrack>=1.3.1", "earthaccess", "h5py", "utide"],
         "verify_imports": [
             "yaml", "dateutil", "cdsapi", "netCDF4",
             "xarray", "scipy",
             "matplotlib", "pandas",
-            "ocstrack", "earthaccess", "h5py",
+            "ocstrack", "earthaccess", "h5py", "utide",
         ],
         "verify_tools": [
             "ncks", "ncpdq", "ncap2", "ncrename",
@@ -203,11 +204,11 @@ ENV_SPECS = {
         ],
         # ocstrack also in coho_plot for SLURM collocate jobs
         # that use the coho_plot interpreter (collocate_icesat2 needs >=1.3).
-        "pip_packages": ["ocstrack>=1.3.1"],
+        "pip_packages": ["ocstrack>=1.3.1", "utide"],
         "verify_imports": [
             "xarray", "matplotlib", "cartopy", "imageio",
             "netCDF4", "pandas", "numpy", "yaml",
-            "dateutil", "mpi4py", "gsw", "ocstrack",
+            "dateutil", "mpi4py", "gsw", "ocstrack", "utide",
         ],
         "verify_tools": [],
     },
