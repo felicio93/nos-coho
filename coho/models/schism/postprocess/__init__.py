@@ -105,6 +105,18 @@ def postprocess_phase(cfg: dict, config_dir,
         print("[SKIP] plot_outputs")
 
     # ----------------------------------------------------------------
+    # plot_transects (SLURM: MPI frames + GIFs)
+    # ----------------------------------------------------------------
+    if enabled("plot_transects"):
+        print("[STEP] plot_transects")
+        from coho.models.schism.postprocess.submit_plot_transects import (
+            submit_plot_transects,
+        )
+        submit_plot_transects(cfg, config_dir)
+    else:
+        print("[SKIP] plot_transects")
+
+    # ----------------------------------------------------------------
     # compare_sst
     # ----------------------------------------------------------------
     if enabled("compare_sst"):

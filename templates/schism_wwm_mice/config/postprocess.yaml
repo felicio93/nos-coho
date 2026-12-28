@@ -407,6 +407,43 @@ cold_pool_dpi: 150
 cold_pool_fps: 4
 
 # =============================================================================
+# plot_transects — vertical sections along transects (frames + GIFs)
+# =============================================================================
+# Transects: SCHISM build-point files fix/transect*.bp (first line: number of
+# points; then "id lon lat value" per point; either longitude convention),
+# named after the file: fix/transect_bering_strait.bp -> bering_strait.
+# fix/transect_<name>__<N>m.bp draws that transect down to N m only.
+# Each point takes the k nearest nodes (inverse-distance weighted, level by
+# level); the level depths come from the output (zCoordinates_*.nc for new
+# I/O — enable that output — or zcor in schout), so any vertical grid and
+# the free surface are drawn as the model has them. Points off the mesh
+# (much farther from the nearest node than the local node spacing) are
+# left blank. One SLURM MPI job (one task per output file and transect),
+# then the GIFs and a location map per transect in P{ID}/P{ID}_transects/.
+# transects_vars: entries like plot_outputs_vars (3D node variables), plus
+#   crossTransectVelocity (+ to the left of A -> B, A = first point) and
+#   alongTransectVelocity (+ from A to B), from horizontalVelX / Y.
+#   Optional per entry: vmin / vmax (set them for a steady GIF; null =
+#   2nd-98th percentile of each output file), levels (discrete bands),
+#   contours (black lines, e.g. [2] for the 2 °C isotherm).
+transects_files: null            # null = every fix/transect*.bp; or a list of files in fix/
+transects_vars:
+  - {file_prefix: temperature, var_name: temperature, label: "Temperature (°C)", cmap: turbo, vmin: -2, vmax: 12, contours: [2]}
+  - {file_prefix: salinity, var_name: salinity, label: "Salinity (psu)", cmap: viridis, vmin: 30, vmax: 34.5}
+  - {var_name: crossTransectVelocity, label: "Velocity across the transect (m/s), + left of A->B", cmap: RdBu_r, vmin: -0.5, vmax: 0.5}
+transects_every_hours: 24        # frame cadence
+transects_start: null            # null = whole run
+transects_end:   null
+transects_n_nearest: 3           # nodes per transect point
+transects_off_mesh_factor: 2.0   # off the mesh beyond this many local node spacings
+transects_max_km: null           # optional extra limit on the distance to the nearest node
+transects_max_depth: null        # m; null = deepest point of the transect
+transects_shading: gouraud       # gouraud (smooth) or nearest; entries with levels use filled contours
+transects_map_pad_deg: 2.0       # margin of the location maps
+transects_dpi: 150
+transects_fps: 4
+
+# =============================================================================
 # Satellite altimetry collocation (SCHISM+WWM / UFS-SCHISM+WW3 Hs vs satellite Hs)
 # =============================================================================
 # Source: 'cci' (default, IFREMER FTP) or 'coastwatch' (NOAA STAR)

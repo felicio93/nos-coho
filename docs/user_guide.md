@@ -923,6 +923,7 @@ the interactive config steps that read their output (only when no `--only`).
 | `download_argo`, `collocate_argo`, `plot_argo` | DTN / SLURM / interactive | all but 2 |
 | `download_gliders`, `collocate_gliders` | DTN / SLURM (group array + merge) | all but 2 |
 | `download_cold_pool_obs`, `cold_pool` | DTN / SLURM (group array + analysis) | all but 2 |
+| `plot_transects` | SLURM (MPI frames + GIF) | all but 2 |
 | `wave_skill` | interactive | W, R |
 | `download_altimetry`, `collocate_altimetry`, `plot_altimetry` | DTN / SLURM / interactive | W, R |
 | `plot_outputs_ww3` | SLURM | R |
@@ -1090,6 +1091,25 @@ Configured in `postprocess.yaml`. All field plots overlay the 200 m and
    `gliders_obs_dir` (default `M{ID}/obs/gliders`; several runs can share
    one folder). `utils/compare_runs.py gliders` compares runs on their
    common points.
+5a1. **`plot_transects`** (all with 3D output, off by default): vertical
+   sections along transects as frames and GIFs. Put SCHISM build-point
+   files in `fix/` named `transect_<name>.bp` (first line: number of points,
+   then `id lon lat value`; either longitude convention; `transect_<name>__<N>m.bp`
+   draws that one down to N m). Each point takes the `transects_n_nearest`
+   nearest nodes, inverse-distance weighted level by level; the level depths
+   are read from the output (`zCoordinates_*.nc` for new I/O, `zcor` in
+   schout), so LSC2 / SZ grids and the free surface are drawn as the model
+   has them; points off the mesh are left blank. `transects_vars` lists the
+   variables like `plot_outputs_vars` (any 3D node variable), plus
+   `crossTransectVelocity` (+ to the left of A -> B, the flow through the
+   section) and `alongTransectVelocity`; per entry optional `vmin`/`vmax`,
+   `levels` (discrete bands, drawn as filled contours) and `contours` (black
+   lines, e.g. `[2]`). One SLURM MPI job, one task per output file and
+   transect spread over the ranks (`slurm.plot_transects_max_ntasks`,
+   `plot_transects_ranks_per_node`); then one GIF per transect and variable
+   (`<name>_<var>.gif`) and a location map per transect (`map_<name>.jpg`)
+   in `P{ID}/P{ID}_transects/`. The x axis is the distance from the first
+   point (A) in km, the y axis the depth, the bottom grey.
 5a2. **`download_cold_pool_obs` -> `cold_pool`** (all with 3D output, off by
    default): bottom temperature on a shelf and the area colder than given
    thresholds, e.g. the Bering Sea cold pool (bottom water below 2 °C).
