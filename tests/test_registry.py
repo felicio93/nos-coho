@@ -140,3 +140,38 @@ def test_old_dispatcher_names():
     for old in ("coho.models.schism.postprocess", "coho.models.schism_wwm.postprocess",
                 "coho.models.ufs_schism_ww3.postprocess"):
         assert importlib.import_module(old).postprocess_phase is postprocess_phase
+
+
+def _forwarders_with_cli():
+    """(old module, new module) for every forwarder whose target has a command line."""
+    import re
+    out = []
+    for p in sorted((ROOT / "coho").rglob("*.py")):
+        m = re.search(r'run_module\("([\w.]+)"', p.read_text())
+        if not m:
+            continue
+        tgt = ROOT / (m.group(1).replace(".", "/") + ".py")
+        if 'if __name__ == "__main__":' in tgt.read_text():
+            old = ".".join(p.relative_to(ROOT).with_suffix("").parts)
+            out.append((old, m.group(1)))
+    return out
+
+
+@pytest.mark.parametrize("old,new", _forwarders_with_cli())
+def test_old_module_names_run_as_scripts(old, new):
+    """Job scripts written before the move run `python -m <old name>`: it must
+    reach the moved module's command line (whether or not it has a main())."""
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, "-m", old, "--help"], cwd=ROOT,
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert "usage" in r.stdout.lower()
+
+
+def test_every_forwarder_uses_runpy():
+    import re
+    for p in (ROOT / "coho").rglob("*.py"):
+        t = p.read_text()
+        if "_il.import_module(" in t:
+            assert re.search(r'run_module\("[\w.]+", run_name="__main__"', t), p
