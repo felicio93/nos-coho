@@ -208,6 +208,30 @@ def postprocess_phase(cfg: dict, config_dir,
         print("[SKIP] collocate_gliders")
 
     # ----------------------------------------------------------------
+    # download_cold_pool_obs (DTN) / cold_pool (SLURM)
+    # ----------------------------------------------------------------
+    if enabled("download_cold_pool_obs"):
+        if not on_dtn:
+            _dtn_skip("download_cold_pool_obs")
+        else:
+            print("[STEP] download_cold_pool_obs")
+            from coho.models.schism.postprocess.cold_pool import (
+                run_download_cold_pool_obs,
+            )
+            run_download_cold_pool_obs(cfg)
+    else:
+        print("[SKIP] download_cold_pool_obs")
+
+    if enabled("cold_pool"):
+        print("[STEP] cold_pool")
+        from coho.models.schism.postprocess.submit_cold_pool import (
+            submit_cold_pool,
+        )
+        submit_cold_pool(cfg, config_dir)
+    else:
+        print("[SKIP] cold_pool")
+
+    # ----------------------------------------------------------------
     # diag_run_plots (runs during Phase 4, not here)
     # ----------------------------------------------------------------
     if enabled("diag_run_plots"):

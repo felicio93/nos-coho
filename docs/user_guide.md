@@ -922,6 +922,7 @@ the interactive config steps that read their output (only when no `--only`).
 | `plot_river_flow` | interactive | all (skipped when `if_source = 0`) |
 | `download_argo`, `collocate_argo`, `plot_argo` | DTN / SLURM / interactive | all but 2 |
 | `download_gliders`, `collocate_gliders` | DTN / SLURM (group array + merge) | all but 2 |
+| `download_cold_pool_obs`, `cold_pool` | DTN / SLURM (group array + analysis) | all but 2 |
 | `wave_skill` | interactive | W, R |
 | `download_altimetry`, `collocate_altimetry`, `plot_altimetry` | DTN / SLURM / interactive | W, R |
 | `plot_outputs_ww3` | SLURM | R |
@@ -1089,6 +1090,34 @@ Configured in `postprocess.yaml`. All field plots overlay the 200 m and
    `gliders_obs_dir` (default `M{ID}/obs/gliders`; several runs can share
    one folder). `utils/compare_runs.py gliders` compares runs on their
    common points.
+5a2. **`download_cold_pool_obs` -> `cold_pool`** (all with 3D output, off by
+   default): bottom temperature on a shelf and the area colder than given
+   thresholds, e.g. the Bering Sea cold pool (bottom water below 2 °C).
+   One SLURM task per run group takes the model's bottom temperature
+   (deepest wet level) on the nodes inside the box (`cold_pool_lon` /
+   `cold_pool_lat`, default the domain box; either longitude convention)
+   between `cold_pool_depth_min` and `cold_pool_depth_max` (200 m), every
+   `cold_pool_every_hours` or as daily means (`cold_pool_match`). The
+   analysis job then writes to `P{ID}/P{ID}_cold_pool/`: the area colder
+   than each of `cold_pool_thresholds` (2, 1, 0, -1 °C) over time
+   (`cold_pool_area.csv` / `.jpg`; optionally only inside
+   `cold_pool_area_polygon`); daily maps as a GIF in the field-plot style
+   (discrete bands `cold_pool_levels`, blue below `cold_pool_isotherm` and
+   warm above, that isotherm thick and black, `cold_pool_isotherm2` dashed,
+   water deeper than the shelf grey, `cold_pool_isobaths`, the area below
+   the isotherm in a box); the mean over `cold_pool_summer_months` with the
+   observations on top. With station observations (a CSV per
+   `cold_pool_obs_url`, downloaded by `download_cold_pool_obs`, or
+   `cold_pool_obs_file`; column names in `cold_pool_obs_columns`), every
+   station gets the model at its time and place (nearest shelf node within
+   `cold_pool_obs_max_km`, linear in time): `cold_pool_survey.csv`, skill per
+   group with the share of stations below each threshold, observed and
+   model (`cold_pool_survey_skill.csv`), a scatter and a difference map.
+   The templates show the Bering Sea example with the public NOAA AFSC
+   bottom-trawl survey stations (eastern and northern Bering Sea, from the
+   `afsc-gap-products/coldpool` repository). `utils/compare_runs.py
+   coldpool` compares runs: area per threshold with one line per run, skill
+   on the stations all runs share, the summer means side by side.
 5b. **`plot_river_flow`**: maps of the river sources over the whole run in
    `P{ID}/P{ID}_river_flow/`, one figure each: maximum, minimum and mean
    prescribed discharge (log colour scale), the dates of the maximum and

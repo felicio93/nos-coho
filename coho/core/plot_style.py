@@ -169,7 +169,7 @@ def make_frame_tripcolor(triangulation, values, title, out_path,
                          padding_lon=5.0, padding_lat=2.0,
                          dpi=300, quality=92, boundaries=None,
                          depth=None, isobaths=None, extent=None,
-                         overlay=None):
+                         overlay=None, norm=None):
     """
     Save one JPEG frame using tripcolor (for mesh/unstructured grids).
     Same style as make_frame: vertical colorbar on the right.
@@ -188,6 +188,10 @@ def make_frame_tripcolor(triangulation, values, title, out_path,
     overlay:
         optional callable(ax) drawing extra lines on the field (after the
         boundaries and isobaths), e.g. ice edges. None draws nothing.
+
+    norm:
+        optional matplotlib Normalize (e.g. a BoundaryNorm for discrete
+        colour bands); replaces vmin / vmax and is_log.
     """
     if extent is not None:
         mesh_lon_min, mesh_lon_max, mesh_lat_min, mesh_lat_max = (
@@ -212,7 +216,9 @@ def make_frame_tripcolor(triangulation, values, title, out_path,
     fig, ax = plt.subplots(figsize=(fw, fh), constrained_layout=True)
 
     kw = {"cmap": cmap, "rasterized": True}
-    if is_log:
+    if norm is not None:
+        kw["norm"] = norm
+    elif is_log:
         pos = values[values > 0]
         lo  = float(np.percentile(pos, 2))  if vmin is None else vmin
         hi  = float(np.percentile(pos, 98)) if vmax is None else vmax

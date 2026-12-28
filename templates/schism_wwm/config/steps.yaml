@@ -111,3 +111,5 @@ plot_argo:       true   # Interactive: Argo diagnostic plots (location map, skil
                          # histograms, profile matrix) -> P{ID}/P{ID}_collocate_argo/
 download_gliders:  true   # DTN: ocean glider T/S from an ERDDAP glider server (IOOS Glider DAC) -> gliders_obs_dir
 collocate_gliders: true   # Glider depth bins vs the model at their own time, position, depth -> P{ID}
+download_cold_pool_obs: false   # DTN: station bottom temperatures (cold_pool_obs_url) -> cold_pool_obs_dir
+cold_pool:              false   # Bottom temperature on the shelf, cold pool area, maps, vs observations -> P{ID}
