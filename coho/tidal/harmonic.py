@@ -51,17 +51,37 @@ def frequencies(names) -> np.ndarray:
     return np.array(out)
 
 
-def resolvable(names, duration_hours: float, rayleigh: float = 1.0) -> tuple:
+def aliased(f, dt_hours):
+    """Frequencies (cycles per hour) as seen in samples dt_hours apart,
+    folded to 0 .. Nyquist (1 / (2 dt))."""
+    f = np.asarray(f, dtype=float)
+    if not dt_hours:
+        return f
+    fs = 1.0 / float(dt_hours)
+    a = np.mod(f, fs)
+    return np.where(a > fs / 2.0, fs - a, a)
+
+
+def resolvable(names, duration_hours: float, rayleigh: float = 1.0, dt_hours=None) -> tuple:
     """(kept, dropped): constituents separated from every other kept one by
     at least rayleigh / duration (Rayleigh criterion); for a close pair the
-    one listed first is kept."""
-    f = frequencies(names)
-    kept, dropped = [], []
+    one listed first is kept. With dt_hours (sampling interval) the
+    frequencies are the aliases those samples see, and a constituent is also
+    dropped when its alias is within rayleigh / duration of zero (it looks
+    like the mean) or of the Nyquist frequency (its sine part vanishes at
+    every sample: S2 in 6-hourly output)."""
+    f = aliased(frequencies(names), dt_hours)
+    tol = rayleigh / float(duration_hours)
+    nyq = 0.5 / float(dt_hours) if dt_hours else None
+    kept, fk, dropped = [], [], []
     for i, n in enumerate(names):
-        if any(abs(f[i] - frequencies([k])[0]) * duration_hours < rayleigh for k in kept):
+        if dt_hours and (f[i] < tol or nyq - f[i] < tol):
+            dropped.append(n)
+        elif any(abs(f[i] - g) < tol for g in fk):
             dropped.append(n)
         else:
             kept.append(n)
+            fk.append(f[i])
     return kept, dropped
 
 

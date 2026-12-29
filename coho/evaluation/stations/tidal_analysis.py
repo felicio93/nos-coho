@@ -195,6 +195,34 @@ def chunk_bounds(n, k, chunks):
     return int(edges[k]), int(edges[k + 1])
 
 
+def output_step_hours(cfg, st) -> float:
+    """Sampling interval (hours) of the node fit: the output's time step on
+    the full hours (tides_map_every_hours apart)."""
+    import xarray as xr
+    files = _output_files(cfg)
+    dts = []
+    for fmt, f in files[:3]:
+        with xr.open_dataset(str(f), drop_variables=["zcor"] if fmt == "old" else None) as ds:
+            t = ds["time"].values
+        hrs = (t - t.astype("datetime64[h]")) / np.timedelta64(1, "s")
+        t = t[np.abs(hrs) < 1.0]
+        if t.size > 1:
+            dts.append(np.diff(t) / np.timedelta64(1, "h"))
+    dt = float(np.median(np.concatenate(dts))) if dts else 1.0
+    return max(dt, float(st["every_hours"]))
+
+
+def aliased_constituents(cfg, st, names) -> tuple:
+    """(names the node output's sampling cannot determine, interval h). S2
+    sits exactly at the Nyquist frequency of 6-hourly output: half of it is
+    never sampled and its fitted amplitude is noise. They stay in the fit
+    (which keeps the others clean) and are blanked in tidal_constants.nc."""
+    dt = output_step_hours(cfg, st)
+    _, alias = td.resolvable(list(names), st["hours"], float(cfg.get("tides_rayleigh", 1.0)),
+                             dt_hours=dt)
+    return [n for n in alias if n in names], dt
+
+
 def map_chunk(cfg, k: int):
     import xarray as xr
     st = settings(cfg)
@@ -203,20 +231,26 @@ def map_chunk(cfg, k: int):
         raise SystemExit("ERROR: no model output in the tides window")
     n = _node_count(files[0][1])
     i0, i1 = chunk_bounds(n, k, st["chunks"])
-    print(f"  chunk {k + 1}/{st['chunks']}: nodes {i0}-{i1 - 1} | {len(files)} file(s) | "
-          f"{len(st['names'])} constituents ({', '.join(st['names'])})")
-    fit = td.HarmonicFit(st["names"], st["lat"], i1 - i0)
     t0 = np.datetime64(st["start"])
     t1 = np.datetime64(st["end"]) + np.timedelta64(1, "D")
+
+    def selected(t):
+        hrs = (t - t.astype("datetime64[h]")) / np.timedelta64(1, "s")
+        sel = (t >= t0) & (t < t1) & (np.abs(hrs) < 1.0)
+        if st["every_hours"] > 1:
+            hh = ((t - t.astype("datetime64[D]")) / np.timedelta64(1, "h")).round()
+            sel &= (hh % st["every_hours"]) == 0
+        return sel
+
+    names = st["names"]
+    print(f"  chunk {k + 1}/{st['chunks']}: nodes {i0}-{i1 - 1} | {len(files)} file(s) | "
+          f"{len(names)} constituents ({', '.join(names)})")
+    fit = td.HarmonicFit(names, st["lat"], i1 - i0)
     for m, (fmt, f) in enumerate(files):
         elev, dry = pc.var_name("elevation", fmt), pc.var_name("dryFlagNode", fmt)
         with xr.open_dataset(str(f), drop_variables=["zcor"] if fmt == "old" else None) as ds:
             t = ds["time"].values
-            hrs = (t - t.astype("datetime64[h]")) / np.timedelta64(1, "s")
-            sel = (t >= t0) & (t < t1) & (np.abs(hrs) < 1.0)
-            if st["every_hours"] > 1:
-                hh = ((t - t.astype("datetime64[D]")) / np.timedelta64(1, "h")).round()
-                sel &= (hh % st["every_hours"]) == 0
+            sel = selected(t)
             if not sel.any():
                 continue
             ii = np.flatnonzero(sel)
@@ -262,6 +296,15 @@ def _merge_maps(cfg, st):
         sl = slice(int(p["i0"]), int(p["i1"]))
         amp[:, sl], pha[:, sl] = p["amplitude"], p["phase"]
         mean[sl], frac[sl] = p["mean"], p["fraction"]
+    alias, dt = aliased_constituents(cfg, st, names)
+    if alias:
+        for n in alias:
+            amp[names.index(n)] = np.nan
+            pha[names.index(n)] = np.nan
+        print(f"  NOTE: node output every {dt:g} h cannot determine {', '.join(alias)} (aliased onto "
+              f"the mean, the Nyquist frequency or another constituent): blank in "
+              f"tidal_constants.nc and no map. The CO-OPS stations, from the station output, keep "
+              f"them. Hourly out2d output (nspool) resolves them.")
     ds = xr.Dataset({"amplitude": (("constituent", "node"), amp),
                      "phase": (("constituent", "node"), pha),
                      "mean": (("node",), mean), "valid_fraction": (("node",), frac)},
@@ -359,6 +402,11 @@ def _draw_maps(cfg, st, ds, label):
               f"{', '.join(str(k + 1) for k in nodes[:10])}")
         amp = np.where(bad.any(axis=0)[None, :], np.nan, amp)
         pha = np.where(bad.any(axis=0)[None, :], np.nan, pha)
+    keep = [n for n in st["map_names"] if n in names and np.isfinite(amp[names.index(n)]).any()]
+    gone = [n for n in st["map_names"] if n not in keep]
+    if gone:
+        print(f"  maps: no map of {', '.join(gone)} (blank in tidal_constants.nc)")
+    st = dict(st, map_names=keep)
     vmax = dict.fromkeys(st["map_names"], map_vmax(cfg, amp))
     _G.update(names=names, amp=amp, pha=pha, vmax=vmax, triang=triang, interval=st["phase_interval"],
               cmap=st["cmap"], dpi=st["dpi"], boundaries=boundaries, depth=depth,

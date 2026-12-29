@@ -33,7 +33,12 @@ colour scale: 0 to the largest amplitude of any constituent (99.9th
 percentile over the nodes, so a few bad nodes cannot set it), rounded up to
 0.5 m (`tides_map_vmax` sets it, e.g. to give several runs the same scale). Fitted
 amplitudes above `tides_max_amplitude` (10 m) are failed fits: left out of
-the scale and blank on the maps, with a count in the log.
+the scale and blank on the maps, with a count in the log. The node fit samples
+the out2d output, so its time step matters: constituents that step cannot
+determine (S2 sits exactly at the Nyquist frequency of 6-hourly output) stay in
+the fit, which keeps the others clean, but are blank in `tidal_constants.nc` and
+get no map, with a note in the log. Hourly out2d output resolves all of them;
+the CO-OPS stations use the station output and are not affected.
 **Stations**: the CO-OPS water-level stations of `fix/station.in`
 (`download_coops` data and the model station output, sampled at the same
 full hours) are fitted the same way: `tides_stations.csv` (observed,

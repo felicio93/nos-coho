@@ -242,6 +242,21 @@ def test_tidal_analysis(tmp_path):
     np.testing.assert_allclose(m2["phase_diff"], -360 * 20 / 60 / 12.4206, atol=0.05)
     row = m2[m2["station_id"] == "9400001"].iloc[0]
     assert abs(row["phase_diff_noaa"]) < 0.05 and row["amp_diff_noaa"] == pytest.approx(0, abs=1e-3)
+    # 6-hourly node output: S2 (at the Nyquist frequency) is blanked, no map
+    assert tp.aliased_constituents(c, st, names)[0] == []          # hourly here
+    import coho.evaluation.stations.tidal_analysis as tmod
+    orig = tmod.output_step_hours
+    tmod.output_step_hours = lambda cfg, st: 6.0
+    try:
+        ds6 = tp._merge_maps(c, st)
+        assert np.isnan(ds6["amplitude"].sel(constituent="S2").values).all()
+        np.testing.assert_allclose(ds6["amplitude"].sel(constituent="M2").values, true["M2"][0], atol=1e-4)
+        for f in o.glob("map_*.jpg"):
+            f.unlink()
+        tp._draw_maps(c, dict(st, map_names=["M2", "S2"]), ds6, "M99")
+        assert (o / "map_M2.jpg").exists() and not (o / "map_S2.jpg").exists()
+    finally:
+        tmod.output_step_hours = orig
 
 
 # --- geostrophy --------------------------------------------------------------

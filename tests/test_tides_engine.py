@@ -94,3 +94,34 @@ def test_phase_and_complex_differences():
 def test_unknown_constituent():
     with pytest.raises(SystemExit):
         td.frequencies(["XX9"])
+
+
+def test_aliasing_drops_constituents_the_sampling_cannot_see():
+    names = td.DEFAULT_CONSTITUENTS
+    assert td.resolvable(names, 8760.0, 1.0, dt_hours=6.0)[1] == ["S2"]   # S2 at Nyquist
+    assert td.resolvable(names, 8760.0, 1.0, dt_hours=1.0)[1] == []
+    assert td.resolvable(names, 8760.0, 1.0)[1] == []
+    f = td.frequencies(["S2", "M2", "M4"])       # M2 below Nyquist (1/12 cph); M4 above it folds
+    np.testing.assert_allclose(td.aliased(f, 6.0), [1 / 12.0, f[1], 1 / 6.0 - f[2]])
+
+
+def test_six_hourly_fit_without_s2():
+    """6-hourly samples of M2, K1, O1 plus S2: with S2 left out (as the
+    alias check does) the others come back; S2 itself is not determined."""
+    t = np.datetime64("2025-01-01") + np.arange(0, 365 * 4).astype("timedelta64[h]") * 6
+    true = {"M2": (1.0, 40.0), "K1": (0.4, 300.0), "O1": (0.25, 280.0), "S2": (0.3, 120.0)}
+    gen = td.HarmonicFit(list(true), 58.0, 1)
+    coef = np.zeros((gen.p, 1))
+    for i, (A, g) in enumerate(true.values()):
+        coef[1 + 2 * i, 0], coef[2 + 2 * i, 0] = A * np.cos(np.radians(g)), A * np.sin(np.radians(g))
+    y = gen.design(td.datenum(t)) @ coef
+    keep, drop = td.resolvable(list(true), 8760.0, 1.0, dt_hours=6.0)
+    assert drop == ["S2"]
+    fit = td.HarmonicFit(keep, 58.0, 1)
+    fit.add(t, y)
+    r = fit.solve(0.5)
+    for n in ("M2", "K1", "O1"):
+        i = keep.index(n)
+        # S2's sampled half leaks into nothing else: only the cosine part of
+        # S2 remains, at the Nyquist frequency, orthogonal to these
+        assert r["amplitude"][i, 0] == pytest.approx(true[n][0], abs=0.02)
