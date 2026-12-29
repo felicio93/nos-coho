@@ -279,12 +279,24 @@ def _merge_maps(cfg, st):
 _G = {}
 
 
+def max_amplitude(cfg) -> float:
+    """Largest believable constituent amplitude (m); larger fits are failed
+    fits (no tidal constituent anywhere exceeds about 10 m)."""
+    return float(cfg.get("tides_max_amplitude") or 10.0)
+
+
 def map_vmax(cfg, amp) -> float:
     """One colour scale for every amplitude map: 0 to the largest amplitude of
-    any constituent, rounded up to 0.5 m (tides_map_vmax overrides it)."""
+    any constituent, rounded up to 0.5 m (tides_map_vmax overrides it). The
+    largest amplitude is each constituent's 99.9th percentile over the nodes,
+    leaving out failed fits above tides_max_amplitude, so a few bad nodes
+    cannot set the scale."""
     if cfg.get("tides_map_vmax"):
         return float(cfg["tides_map_vmax"])
-    top = float(np.nanmax(amp)) if np.isfinite(amp).any() else 1.0
+    a2 = np.atleast_2d(np.asarray(amp, dtype=float))
+    ok = np.where(a2 <= max_amplitude(cfg), a2, np.nan)
+    tops = [float(np.nanpercentile(a, 99.9)) for a in ok if np.isfinite(a).any()]
+    top = max(tops) if tops else 1.0
     return max(0.5, float(np.ceil(top / 0.5) * 0.5))
 
 
@@ -338,6 +350,15 @@ def _draw_maps(cfg, st, ds, label):
             break
     names = [str(n) for n in ds["constituent"].values]
     amp, pha = ds["amplitude"].values.astype("f8"), ds["phase"].values.astype("f8")
+    bad = amp > max_amplitude(cfg)
+    if bad.any():
+        nodes = np.flatnonzero(bad.any(axis=0))
+        print(f"  NOTE: {nodes.size} node(s) with a constituent amplitude above "
+              f"{max_amplitude(cfg):g} m (tides_max_amplitude; largest {np.nanmax(amp):.1f} m): "
+              f"failed fits, left blank on the maps. First nodes (1-based): "
+              f"{', '.join(str(k + 1) for k in nodes[:10])}")
+        amp = np.where(bad.any(axis=0)[None, :], np.nan, amp)
+        pha = np.where(bad.any(axis=0)[None, :], np.nan, pha)
     vmax = dict.fromkeys(st["map_names"], map_vmax(cfg, amp))
     _G.update(names=names, amp=amp, pha=pha, vmax=vmax, triang=triang, interval=st["phase_interval"],
               cmap=st["cmap"], dpi=st["dpi"], boundaries=boundaries, depth=depth,

@@ -124,6 +124,11 @@ def test_transects(tmp_path):
     (fix / "transect_north__300m.bp").write_text("30\n" + "".join(
         f"{i + 1} 187.0 {la:.4f} 1\n" for i, la in enumerate(np.linspace(51, 59, 30))))
     x, y, _ = pt._mesh_xy(pc.mesh_file(c))
+    dup = fix / "transect_north.bp"                 # same name as transect_north__300m.bp
+    dup.write_text((fix / "transect_north__300m.bp").read_text())
+    with pytest.raises(SystemExit, match="same name"):
+        pt.geometry(c, x, y)
+    dup.unlink()
     trs = {t["name"]: t for t in pt.geometry(c, x, y)}
     assert set(trs) == {"eastward", "north"} and trs["north"]["max_depth"] == 300.0
     assert trs["eastward"]["lon"][0] == pytest.approx(182.0)        # -178 -> mesh convention
@@ -225,7 +230,11 @@ def test_tidal_analysis(tmp_path):
     assert (o / "map_M2.jpg").exists() and (o / "tides.done").exists()
     assert (o / "tides_error_map_M2.jpg").exists()
     amp = np.stack([true[n][0] for n in names])
-    assert tp.map_vmax(c, amp) == np.ceil(amp.max() / 0.5) * 0.5
+    assert tp.map_vmax(c, amp) == np.ceil(np.percentile(amp, 99.9, axis=1).max() / 0.5) * 0.5
+    spiky = amp.copy()
+    spiky[0, :3] = 250.0                          # a few badly fitted nodes
+    assert tp.map_vmax(c, spiky) == tp.map_vmax(c, amp)
+    assert tp.map_vmax(dict(c, tides_max_amplitude=0.35), amp) == 0.5   # only N2, S2, O1, K1 left
     assert tp.map_vmax(dict(c, tides_map_vmax=2.0), amp) == 2.0
     d = pd.read_csv(o / "tides_stations.csv", dtype={"station_id": str})
     m2 = d[d["constituent"] == "M2"]

@@ -20,7 +20,8 @@ wet level) or an integer index.
 sections along transects as frames and GIFs. Put SCHISM build-point
 files in `fix/` named `transect_<name>.bp` (first line: number of points,
 then `id lon lat value`; either longitude convention; `transect_<name>__<N>m.bp`
-draws that one down to N m). Each point takes the `transects_n_nearest`
+draws that one down to N m; give a depth-limited copy its own name, e.g.
+`transect_<name>_1000m__1000m.bp`). Each point takes the `transects_n_nearest`
 nearest nodes, inverse-distance weighted level by level; the level depths
 are read from the output (`zCoordinates_*.nc` for new I/O, `zcor` in
 schout), so LSC2 / SZ grids and the free surface are drawn as the model

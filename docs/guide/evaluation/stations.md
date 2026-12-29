@@ -29,8 +29,11 @@ the time blank), then one job writes `tidal_constants.nc` (amplitude,
 phase per node and constituent) and `map_<C>.jpg` for
 `tides_map_constituents` (amplitude, cotidal lines every
 `tides_phase_interval` degrees, also for every `plot_zooms` box), all on one
-colour scale: 0 to the largest amplitude of any constituent, rounded up to
-0.5 m (`tides_map_vmax` sets it, e.g. to give several runs the same scale).
+colour scale: 0 to the largest amplitude of any constituent (99.9th
+percentile over the nodes, so a few bad nodes cannot set it), rounded up to
+0.5 m (`tides_map_vmax` sets it, e.g. to give several runs the same scale). Fitted
+amplitudes above `tides_max_amplitude` (10 m) are failed fits: left out of
+the scale and blank on the maps, with a count in the log.
 **Stations**: the CO-OPS water-level stations of `fix/station.in`
 (`download_coops` data and the model station output, sampled at the same
 full hours) are fitted the same way: `tides_stations.csv` (observed,

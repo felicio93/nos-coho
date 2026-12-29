@@ -193,6 +193,13 @@ def geometry(cfg, x, y):
         out.append({"name": name, "max_depth": zmax, "file": str(f), "lon": lon, "lat": lat,
                     "dist": dist, "nodes": nodes, "w": w, "off": off,
                     "tx": gx / norm, "ty": gy / norm})
+    names = [tr["name"] for tr in out]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        files = [Path(tr["file"]).name for tr in out if tr["name"] in dup]
+        raise SystemExit(f"ERROR: transect files with the same name ({', '.join(dup)}): "
+                         f"{', '.join(files)}. The __<N>m suffix only sets the depth: give a "
+                         f"depth-limited copy its own name, e.g. transect_<name>_1000m__1000m.bp")
     return out
 
 

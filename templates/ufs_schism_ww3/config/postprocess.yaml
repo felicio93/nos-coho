@@ -392,7 +392,8 @@ tides_map_every_hours: 1         # output times used for the maps (on the hour)
 tides_map_constituents: [M2, S2, N2, K1, O1]   # maps drawn (all constituents are in tidal_constants.nc)
 tides_map_cmap: turbo
 tides_phase_interval: 30         # degrees between cotidal lines
-tides_map_vmax: null             # m; null = largest amplitude of any constituent, rounded up to 0.5 m (one scale for all maps)
+tides_map_vmax: null             # m; null = largest 99.9th-percentile amplitude of any constituent (up to tides_max_amplitude), rounded up to 0.5 m
+tides_max_amplitude: 10.0        # m; larger fitted amplitudes are failed fits: left out of the scale and blank on the maps
 tides_station_step: 1h           # station series sampled at every full step ...
 tides_station_tolerance: 10min   # ... from the nearest value within this
 tides_min_amplitude: 0.01        # m; phase statistics only where the observed amplitude reaches this
