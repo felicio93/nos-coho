@@ -74,8 +74,8 @@ plot_outputs_vars:
   - {file_prefix: out2d,          var_name: precipitationRate, label: "Precipitation (kg/m²/s)",      cmap: YlGnBu,   vmin: 0,      vmax: 5.0e-4, is_3d: false}
   - {file_prefix: out2d,          var_name: windSpeedX,        label: "Wind U (m/s)",                 cmap: RdBu_r,   vmin: -25,    vmax: 25,     is_3d: false}
   - {file_prefix: out2d,          var_name: windSpeedY,        label: "Wind V (m/s)",                 cmap: RdBu_r,   vmin: -25,    vmax: 25,     is_3d: false}
-  - {file_prefix: out2d,          var_name: windStressX,       label: "Wind Stress X (Pa)",           cmap: RdBu_r,   vmin: -0.01,  vmax: 0.01,   is_3d: false}
-  - {file_prefix: out2d,          var_name: windStressY,       label: "Wind Stress Y (Pa)",           cmap: RdBu_r,   vmin: -0.01,  vmax: 0.01,   is_3d: false}
+  - {file_prefix: out2d,          var_name: windStressX,       label: "Wind Stress X / rho0 (m2/s2)",           cmap: RdBu_r,   vmin: -0.001,  vmax: 0.001,   is_3d: false}
+  - {file_prefix: out2d,          var_name: windStressY,       label: "Wind Stress Y / rho0 (m2/s2)",           cmap: RdBu_r,   vmin: -0.001,  vmax: 0.001,   is_3d: false}
   # --- 3D node-centered variables ---
   - {file_prefix: temperature,    var_name: temperature,       label: "Temperature (°C)",             cmap: jet,     vmin: -2,      vmax: 12,     is_3d: true, layer: surface}
   - {file_prefix: salinity,       var_name: salinity,          label: "Salinity (psu)",               cmap: viridis, vmin: 30,      vmax: 34.5,   is_3d: true, layer: surface}
@@ -369,7 +369,7 @@ cold_pool_fps: 4
 #   alongTransectVelocity (+ from A to B), from horizontalVelX / Y.
 #   Optional per entry: vmin / vmax (set them for a steady GIF; null =
 #   2nd-98th percentile of each output file), levels (discrete bands),
-#   contours (black lines, e.g. [2] for the 2 °C isotherm).
+#   contours (solid black labelled lines, e.g. [0, 2, 4, 6, 8] °C).
 transects_files: null            # null = every fix/transect*.bp; or a list of files in fix/
 transects_vars:
   - {file_prefix: temperature, var_name: temperature, label: "Temperature (°C)", cmap: turbo, vmin: -2, vmax: 12, contours: [2]}
@@ -416,6 +416,7 @@ tides_map_every_hours: 1         # output times used for the maps (on the hour)
 tides_map_constituents: [M2, S2, N2, K1, O1]   # maps drawn (all constituents are in tidal_constants.nc)
 tides_map_cmap: turbo
 tides_phase_interval: 30         # degrees between cotidal lines
+tides_map_vmax: null             # m; null = largest amplitude of any constituent, rounded up to 0.5 m (one scale for all maps)
 tides_station_step: 1h           # station series sampled at every full step ...
 tides_station_tolerance: 10min   # ... from the nearest value within this
 tides_min_amplitude: 0.01        # m; phase statistics only where the observed amplitude reaches this

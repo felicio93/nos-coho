@@ -28,14 +28,16 @@ hour, dry times left out, nodes valid less than `tides_min_fraction` of
 the time blank), then one job writes `tidal_constants.nc` (amplitude,
 phase per node and constituent) and `map_<C>.jpg` for
 `tides_map_constituents` (amplitude, cotidal lines every
-`tides_phase_interval` degrees, also for every `plot_zooms` box).
+`tides_phase_interval` degrees, also for every `plot_zooms` box), all on one
+colour scale: 0 to the largest amplitude of any constituent, rounded up to
+0.5 m (`tides_map_vmax` sets it, e.g. to give several runs the same scale).
 **Stations**: the CO-OPS water-level stations of `fix/station.in`
 (`download_coops` data and the model station output, sampled at the same
 full hours) are fitted the same way: `tides_stations.csv` (observed,
 model and NOAA amplitude and phase, differences, complex error),
 `tides_summary.csv` per constituent (phase statistics only where the
 observed amplitude reaches `tides_min_amplitude`), scatter plots
-(`tides_amplitude.jpg`, `tides_phase.jpg`) and error maps
+with one axis range for all panels (`tides_amplitude.jpg`, `tides_phase.jpg`) and error maps
 (`tides_error_map_<C>.jpg`). `download_coops_harcon` gets NOAA's
 constants to `obs/coops_harcon/` (`tides_harcon_dir` to share them).
 Needs `utide` in coho_main and coho_plot. `utils/compare_runs.py tides`

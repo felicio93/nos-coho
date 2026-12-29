@@ -33,3 +33,25 @@ def plot_lon(cfg: dict, lon):
     """Longitudes in the domain's convention (coho.core.geo.domain_lon)."""
     from coho.core.geo import domain_lon
     return domain_lon(cfg, lon)
+
+
+def break_gaps(t, v, factor: float = 3.0):
+    """(t, v) with a NaN inserted in every gap longer than `factor` times the
+    series' median time step, so a plotted line stops at missing data
+    instead of bridging it with a straight segment. t may be datetimes or
+    numbers; the points themselves are not changed."""
+    t = np.asarray(t)
+    v = np.asarray(v, dtype=float)
+    if t.size < 3:
+        return t, v
+    is_time = np.issubdtype(t.dtype, np.datetime64)
+    tn = t.astype("datetime64[ns]").astype("int64") if is_time else t.astype(float)
+    dt = np.diff(tn)
+    pos = dt[dt > 0]
+    if not pos.size:
+        return t, v
+    cut = np.flatnonzero(dt > factor * np.median(pos))
+    if not cut.size:
+        return t, v
+    mid = t[cut] + (t[cut + 1] - t[cut]) / 2
+    return np.insert(t, cut + 1, mid), np.insert(v, cut + 1, np.nan)

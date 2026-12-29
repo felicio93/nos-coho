@@ -324,10 +324,11 @@ def _plot_wave(obs: pd.Series, mod: pd.Series,
                color: str, mod_label: str,
                out_path: Path):
     """Save a time-series comparison plot."""
+    from coho.core.compare import break_gaps
     fig, ax = plt.subplots(figsize=(15, 3))
-    ax.plot(obs.index, obs.values,
+    ax.plot(*break_gaps(obs.index, obs.values),
             color="k",    lw=1, label="Observed")
-    ax.plot(mod.index, mod.values,
+    ax.plot(*break_gaps(mod.index, mod.values),
             color=color,  lw=1, label=mod_label)
     ax.set_title(title, fontsize=10)
     ax.set_ylabel(ylabel)

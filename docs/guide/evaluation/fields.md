@@ -32,7 +32,9 @@ section) and `alongTransectVelocity`; per entry optional `vmin`/`vmax`,
 lines, e.g. `[2]`). One SLURM MPI job, one task per output file and
 transect spread over the ranks (`slurm.plot_transects_max_ntasks`,
 `plot_transects_ranks_per_node`); then one GIF per transect and variable
-(`<name>_<var>.gif`) and a location map per transect (`map_<name>.jpg`)
+(`<name>_<var>.gif`), the time mean over all frames (`<name>_<var>_mean.jpg`: each
+level's mean value drawn at its mean depth; a point and level needs a value in
+half of the frames) and a location map per transect (`map_<name>.jpg`)
 in `P{ID}/P{ID}_transects/`. The x axis is the distance from the first
 point (A) in km, the y axis the depth, the bottom grey.
 

@@ -115,3 +115,17 @@ def test_plot_lon_conventions():
     np.testing.assert_allclose(plot_lon({"lon_reference": "360"}, [-170, 10]), [190, 10])
     np.testing.assert_allclose(plot_lon({"lon_reference": "180"}, [190, 10]), [-170, 10])
     np.testing.assert_allclose(plot_lon({}, [359.5]), [-0.5])
+
+
+def test_break_gaps():
+    from coho.core.compare import break_gaps
+    t = np.array(["2025-01-01T00", "2025-01-01T01", "2025-01-01T02", "2025-01-03T00",
+                  "2025-01-03T01"], dtype="datetime64[ns]")
+    v = np.arange(5.0)
+    t2, v2 = break_gaps(t, v)
+    assert t2.size == 6 and np.isnan(v2[3]) and np.array_equal(v2[[0, 1, 2, 4, 5]], v)
+    assert t[2] < t2[3] < t[3]
+    t3, v3 = break_gaps(t[:3], v[:3])          # regular: unchanged
+    assert t3.size == 3
+    x2, w2 = break_gaps(np.array([0.0, 1, 2, 10, 11]), v)
+    assert np.isnan(w2[3]) and x2[3] == 6.0

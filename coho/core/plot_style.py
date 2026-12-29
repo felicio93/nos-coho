@@ -161,6 +161,53 @@ def make_frame(lon2d, lat2d, values, title, date_str, cmap, vmin, vmax,
     plt.close(fig)
 
 
+def map_panels(extent, n=2, panel_h=5.0):
+    """Figure of n lon/lat map panels side by side, in the layout of the Argo
+    skill maps: figure size from the map aspect, constrained layout, equal
+    axes. extent = [lon_min, lon_max, lat_min, lat_max]. Returns (fig, axes);
+    give every panel its colorbar with map_colorbar."""
+    lon_min, lon_max, lat_min, lat_max = [float(v) for v in extent]
+    fw, fh = _aspect_figsize(lon_min, lon_max, lat_min, lat_max, panel_h=panel_h)
+    fig, axs = plt.subplots(1, n, figsize=(fw * n + 0.5, fh), constrained_layout=True,
+                            squeeze=False)
+    axes = list(axs[0])
+    for ax in axes:
+        ax.set_xlim(lon_min, lon_max)
+        ax.set_ylim(lat_min, lat_max)
+        ax.set_aspect("equal")
+        ax.set_xlabel("Longitude (°E)", fontsize=LABEL_FS)
+        ax.set_ylabel("Latitude (°N)", fontsize=LABEL_FS)
+        ax.tick_params(labelsize=TICK_FS)
+        ax.grid(True, linestyle="--", alpha=0.3, zorder=0)
+    return fig, axes
+
+
+def map_colorbar(fig, mappable, ax, label, **kw):
+    """Slim colorbar on the right of one map panel (Argo skill map layout)."""
+    cb = fig.colorbar(mappable, ax=ax, orientation="vertical", pad=0.02, fraction=0.030,
+                      shrink=0.72, **kw)
+    cb.set_label(label, fontsize=CBAR_FS)
+    cb.ax.tick_params(labelsize=TICK_FS)
+    return cb
+
+
+def map_title(ax, title, letter=None):
+    """Panel title (and a letter in the upper left corner)."""
+    ax.set_title(title, fontsize=TITLE_FS, fontweight="bold", pad=6)
+    if letter:
+        ax.text(0.04, 0.97, f"{letter})", transform=ax.transAxes, va="top",
+                fontweight="bold", fontsize=13,
+                bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=2), zorder=20)
+
+
+def save_map(fig, out_path, dpi, suptitle=None):
+    if suptitle:
+        fig.suptitle(suptitle, fontsize=TITLE_FS, fontweight="bold")
+    fig.savefig(str(out_path), dpi=dpi, format="jpeg", bbox_inches="tight",
+                pil_kwargs={"quality": 90})
+    plt.close(fig)
+
+
 def make_frame_tripcolor(triangulation, values, title, out_path,
                          cbar_label=None, cmap="viridis",
                          vmin=None, vmax=None, is_elem=False,

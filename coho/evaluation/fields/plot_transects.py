@@ -26,11 +26,13 @@ waterDensity, ...), plus two derived from the horizontal velocity:
   crossTransectVelocity   component across it, + to the left of A -> B
                           (the flow through the section)
 Optional per entry: vmin / vmax, levels (discrete colour bands), contours
-(black lines at these values, e.g. [2] for the 2 °C isotherm).
+(solid black labelled lines at these values, e.g. [0, 2, 4, 6, 8] °C).
 
 Stage 1 (MPI): one task per output file and transect, distributed over the
 ranks; frames in P{ID}/P{ID}_transects/frames/<transect>/.
-Stage 2 (serial): one GIF per transect and variable, and a location map per
+Stage 2 (serial): one GIF per transect and variable, the time mean over all
+frames (<transect>_<var>_mean.jpg: each level's mean value at its mean depth;
+a point and level needs a value in half the frames), and a location map per
 transect (map_<transect>.jpg) -> P{ID}/P{ID}_transects/, transects.done.
 """
 
@@ -342,9 +344,13 @@ def render_section(tr, depth_pts, values, vs, title, out_path, st, vlim):
         pcm = ax.contourf(X, zf, V, levels=lev, cmap=cmap, norm=norm, extend="both")
     else:
         pcm = ax.pcolormesh(X, zf, V, shading=shading, **kw)
-    for c in vs["contours"]:
+    # solid black lines at the contour values (negative ones too: matplotlib
+    # would dash them), labelled
+    lines = sorted({float(c) for c in vs["contours"]})
+    if lines:
         try:
-            cs = ax.contour(X, zf, V, levels=[float(c)], colors="k", linewidths=1.2)
+            cs = ax.contour(X, zf, V, levels=lines, colors="k", linewidths=0.8,
+                            linestyles="solid")
             ax.clabel(cs, fmt="%g", fontsize=7)
         except Exception:
             pass
@@ -451,6 +457,8 @@ def frames_for_task(cfg, ym, fmt, outputs, stack, tr, specs, st):
             if not arrs:
                 print(f"  [{ym} #{stack}] {tr['name']}: '{name}' not in the output, skipped.")
                 continue
+            _write_mean_part(fdir, name, ym, stack, [src.times[t] for t in steps], depths,
+                             sections[name])
             vlim = _limits(vs, arrs)
             for t, dep, val in zip(steps, depths, sections[name]):
                 if val is None:
@@ -466,6 +474,59 @@ def frames_for_task(cfg, ym, fmt, outputs, stack, tr, specs, st):
         return n
     finally:
         src.close()
+
+
+def _write_mean_part(fdir, name, ym, stack, times, depths, values):
+    """Partial sums of one output file for the time-mean section: per
+    (point, level) the sum of the values, of the level depths, and the count
+    of frames with a value (levels move with the free surface: the mean is
+    drawn at each level's mean depth)."""
+    import numpy as np
+    s = z = n = None
+    used = []
+    for tt, dep, val in zip(times, depths, values):
+        if val is None:
+            continue
+        if s is None:
+            s, z, n = np.zeros(val.shape), np.zeros(val.shape), np.zeros(val.shape, dtype=np.int32)
+        ok = np.isfinite(val) & np.isfinite(dep)
+        s[ok] += val[ok]
+        z[ok] += dep[ok]
+        n[ok] += 1
+        used.append(tt)
+    if s is None:
+        return
+    np.savez(fdir / f"_mean_{name}__{ym}_{int(stack):05d}.npz", s=s, z=z, n=n,
+             frames=len(used), t0=str(np.min(used))[:13], t1=str(np.max(used))[:13])
+
+
+def mean_section(fdir, name, min_share=0.5):
+    """(mean depth, mean value, frames, first, last) over every output file's
+    partial sums, or None. A (point, level) needs a value in at least
+    min_share of the frames (drying levels near the surface are left out)."""
+    import numpy as np
+    parts = sorted(Path(fdir).glob(f"_mean_{name}__*.npz"))
+    if not parts:
+        return None
+    s = z = n = None
+    frames, t0, t1 = 0, [], []
+    for f in parts:
+        with np.load(f) as p:
+            if s is None:
+                s, z, n = np.zeros(p["s"].shape), np.zeros(p["s"].shape), np.zeros(p["s"].shape)
+            if p["s"].shape != s.shape:
+                continue
+            s += p["s"]
+            z += p["z"]
+            n += p["n"]
+            frames += int(p["frames"])
+            t0.append(str(p["t0"]))
+            t1.append(str(p["t1"]))
+    keep = n >= max(1, min_share * frames)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        val = np.where(keep, s / n, np.nan)
+        dep = np.where(keep, z / n, np.nan)
+    return dep, val, frames, min(t0), max(t1)
 
 
 # =============================================================================
@@ -598,6 +659,18 @@ def assemble(cfg):
             pc.assemble_gif(frames, odir / f"{tr['name']}_{vs['var_name']}.gif",
                             fps=st["fps"], keep_frames=keep)
             made += 1
+        for vs in var_specs(cfg):
+            m = mean_section(frames_dir(cfg) / tr["name"], vs["var_name"])
+            if m is None:
+                print(f"  {tr['name']} {vs['var_name']}: no mean partial sums (frames made "
+                      f"before the time mean existed: redo the frames), no mean section.")
+                continue
+            dep, val, nfr, t0, t1 = m
+            render_section(tr, dep, val, vs,
+                           f"{vs['label']} — {tr['name']} — mean of {nfr} frames, "
+                           f"{t0[:10]} to {t1[:10]}",
+                           odir / f"{tr['name']}_{vs['var_name']}_mean.jpg", st,
+                           _limits(vs, [val]))
     (odir / "transects.done").touch()
     print(f"  plot_transects complete: {made} GIF(s) in {odir}")
 

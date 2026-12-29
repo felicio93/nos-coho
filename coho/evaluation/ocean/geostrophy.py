@@ -29,12 +29,14 @@ Surface geostrophic currents of the model against satellite altimetry
       out where altimetry flags ice, within geostrophy_coast_km of the
       coast, or within geostrophy_min_lat of the equator. In
       P{ID}/P{ID}_geostrophy/:
-        geostrophy_mean.jpg        mean current (common days per cell):
-                                   altimetry, model, difference
-        geostrophy_eke.jpg         eddy kinetic energy, and model / altimetry
-        geostrophy_seasons.jpg     seasonal means
-        geostrophy_skill_maps.jpg  vector correlation and RMS vector
-                                   difference per cell over time
+        geostrophy_mean.jpg        mean current (common days per cell),
+                                   altimetry and model side by side;
+                                   geostrophy_mean_difference.jpg: model - altimetry
+        geostrophy_eke.jpg         eddy kinetic energy side by side;
+                                   geostrophy_eke_ratio.jpg: log10 model / altimetry
+        geostrophy_season_<S>.jpg  seasonal means side by side, one per season
+        geostrophy_skill_maps.jpg  vector correlation and veering per cell over
+                                   time; geostrophy_skill_rmsd.jpg: RMS difference
         geostrophy_daily.csv/.jpg  per day: spatial vector correlation, RMS
                                    vector difference, ADT anomaly correlation
         geostrophy_summary.csv     per depth band (geostrophy_depth_bands)
@@ -540,7 +542,7 @@ _G = {}
 
 
 def _map_panel(ax, lon, lat, u, v, smax, title, step, boundaries, cmap="viridis", field=None,
-               vlim=None, label="speed (m/s)"):
+               vlim=None, label="speed (m/s)", letter=None):
     from coho.core.plot_style import _draw_boundaries
     sp = np.hypot(u, v) if field is None else field
     if vlim is None:
@@ -551,12 +553,23 @@ def _map_panel(ax, lon, lat, u, v, smax, title, step, boundaries, cmap="viridis"
         sl = (slice(None, None, step), slice(None, None, step))
         ax.quiver(lon[::step], lat[::step], u[sl], v[sl], color="k", scale=smax * 25, width=0.0015,
                   zorder=5)
+    from coho.core.plot_style import map_colorbar, map_title
     _draw_boundaries(ax, boundaries)
     ax.set_xlim(lon[0], lon[-1])
     ax.set_ylim(lat[0], lat[-1])
-    ax.set_aspect("equal")
-    ax.set_title(title, fontsize=10, fontweight="bold")
-    ax.figure.colorbar(pcm, ax=ax, shrink=0.8, pad=0.02).set_label(label, fontsize=8)
+    map_title(ax, title, letter)
+    map_colorbar(ax.figure, pcm, ax, label)
+
+
+def _maps(lon, lat, n):
+    """n map panels side by side (shared layout of coho's map figures)."""
+    from coho.core.plot_style import map_panels
+    return map_panels([lon[0], lon[-1], lat[0], lat[-1]], n)
+
+
+def _save(fig, path, dpi, title=None):
+    from coho.core.plot_style import save_map
+    save_map(fig, path, dpi, title)
 
 
 def _frame_task(k):
@@ -564,15 +577,14 @@ def _frame_task(k):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     g = _G
-    fig, axs = plt.subplots(1, 2, figsize=(16, 5.2), constrained_layout=True)
+    fig, axs = _maps(g["lon"], g["lat"], 2)
     day = str(g["days"][k])[:10]
-    for ax, u, v, name in ((axs[0], g["uo"][k], g["vo"][k], "altimetry"),
-                           (axs[1], g["um"][k], g["vm"][k], g["label"])):
-        _map_panel(ax, g["lon"], g["lat"], u, v, g["smax"], f"{name} — {day}", g["step"],
-                   g["boundaries"])
+    for ax, u, v, name, let in ((axs[0], g["uo"][k], g["vo"][k], "altimetry", "a"),
+                                (axs[1], g["um"][k], g["vm"][k], g["label"], "b")):
+        _map_panel(ax, g["lon"], g["lat"], u, v, g["smax"], name, g["step"],
+                   g["boundaries"], letter=let)
     out = g["fdir"] / f"geostrophy_{day.replace('-', '')}.jpg"
-    fig.savefig(out, dpi=g["dpi"])
-    plt.close(fig)
+    _save(fig, out, g["dpi"], f"Surface geostrophic current — {day}")
     return str(out)
 
 
@@ -631,67 +643,70 @@ def analyze(cfg):
 
     muo, mvo, mum, mvm = tmean(uo), tmean(vo), tmean(um), tmean(vm)
     smax = st["speed_max"] or float(np.nanpercentile(np.hypot(muo, mvo), 99)) or 0.2
-    # Mean maps
-    fig, axs = plt.subplots(1, 3, figsize=(22, 5.6), constrained_layout=True)
-    _map_panel(axs[0], lon, lat, muo, mvo, smax, f"altimetry, mean ({len(days)} days)",
-               st["vector_step"], boundaries)
-    _map_panel(axs[1], lon, lat, mum, mvm, smax, f"{label}, mean", st["vector_step"], boundaries)
+    vs = st["vector_step"]
+    # Mean maps: altimetry and model side by side, and their difference
+    fig, axs = _maps(lon, lat, 2)
+    _map_panel(axs[0], lon, lat, muo, mvo, smax, "altimetry", vs, boundaries, letter="a")
+    _map_panel(axs[1], lon, lat, mum, mvm, smax, label, vs, boundaries, letter="b")
+    _save(fig, odir / "geostrophy_mean.jpg", st["dpi"],
+          f"Mean surface geostrophic current ({len(days)} days; cells with >= {st['min_days']} "
+          f"common days)")
     dsp = np.hypot(mum, mvm) - np.hypot(muo, mvo)
     lim = float(np.nanpercentile(np.abs(dsp), 98)) or 0.05
-    _map_panel(axs[2], lon, lat, mum - muo, mvm - mvo, smax, "model - altimetry: speed (colour), "
-               "vector difference (arrows)", st["vector_step"], boundaries, cmap="RdBu_r",
-               field=dsp, vlim=(-lim, lim), label="speed difference (m/s)")
-    fig.suptitle(f"Mean surface geostrophic current (common days per cell, >= {st['min_days']})",
-                 fontweight="bold")
-    fig.savefig(odir / "geostrophy_mean.jpg", dpi=st["dpi"])
-    plt.close(fig)
-    # EKE
+    fig, axs = _maps(lon, lat, 1)
+    _map_panel(axs[0], lon, lat, mum - muo, mvm - mvo, smax, f"{label} - altimetry", vs,
+               boundaries, cmap="RdBu_r", field=dsp, vlim=(-lim, lim),
+               label="speed difference (m/s)")
+    _save(fig, odir / "geostrophy_mean_difference.jpg", st["dpi"],
+          "Mean geostrophic current: speed difference (colour), vector difference (arrows)")
+    # EKE: side by side, and the ratio
     with np.errstate(invalid="ignore", divide="ignore"):
         eko = 0.5 * tmean((uo - muo) ** 2 + (vo - mvo) ** 2)
         ekm = 0.5 * tmean((um - mum) ** 2 + (vm - mvm) ** 2)
         ratio = np.log10(ekm / eko)
     emax = float(np.nanpercentile(eko, 99)) or 0.01
-    fig, axs = plt.subplots(1, 3, figsize=(22, 5.6), constrained_layout=True)
-    _map_panel(axs[0], lon, lat, None, None, emax, "altimetry EKE", 1, boundaries, cmap="magma",
-               field=eko, label="EKE (m²/s²)")
-    _map_panel(axs[1], lon, lat, None, None, emax, f"{label} EKE", 1, boundaries, cmap="magma",
-               field=ekm, label="EKE (m²/s²)")
-    _map_panel(axs[2], lon, lat, None, None, 1, "log10(model EKE / altimetry EKE)", 1, boundaries,
-               cmap="RdBu_r", field=ratio, vlim=(-1, 1), label="log10 ratio")
-    fig.savefig(odir / "geostrophy_eke.jpg", dpi=st["dpi"])
-    plt.close(fig)
-    # Seasons
+    fig, axs = _maps(lon, lat, 2)
+    _map_panel(axs[0], lon, lat, None, None, emax, "altimetry", 1, boundaries, cmap="magma",
+               field=eko, label="EKE (m²/s²)", letter="a")
+    _map_panel(axs[1], lon, lat, None, None, emax, label, 1, boundaries, cmap="magma",
+               field=ekm, label="EKE (m²/s²)", letter="b")
+    _save(fig, odir / "geostrophy_eke.jpg", st["dpi"], "Eddy kinetic energy of the geostrophic current")
+    fig, axs = _maps(lon, lat, 1)
+    _map_panel(axs[0], lon, lat, None, None, 1, f"log10({label} EKE / altimetry EKE)", 1,
+               boundaries, cmap="RdBu_r", field=ratio, vlim=(-1, 1), label="log10 ratio")
+    _save(fig, odir / "geostrophy_eke_ratio.jpg", st["dpi"], "Eddy kinetic energy: model / altimetry")
+    # Seasons: one side-by-side figure per season
     months = pd.DatetimeIndex(days).month
     seasons = [("DJF", (12, 1, 2)), ("MAM", (3, 4, 5)), ("JJA", (6, 7, 8)), ("SON", (9, 10, 11))]
-    seasons = [(n, m) for n, m in seasons if np.isin(months, m).any()]
-    if seasons:
-        fig, axs = plt.subplots(2, len(seasons), figsize=(6.2 * len(seasons), 9.5),
-                                constrained_layout=True, squeeze=False)
-        for c, (n, m) in enumerate(seasons):
-            sel = np.isin(months, m)
-            with np.errstate(invalid="ignore"):
-                so = [np.nanmean(a[sel], axis=0) for a in (uo, vo, um, vm)]
-            _map_panel(axs[0, c], lon, lat, so[0], so[1], smax, f"altimetry {n}", st["vector_step"],
-                       boundaries)
-            _map_panel(axs[1, c], lon, lat, so[2], so[3], smax, f"{label} {n}", st["vector_step"],
-                       boundaries)
-        fig.savefig(odir / "geostrophy_seasons.jpg", dpi=st["dpi"])
-        plt.close(fig)
-    # Skill per cell over time
+    for n, m in seasons:
+        sel = np.isin(months, m)
+        if not sel.any():
+            continue
+        with np.errstate(invalid="ignore"):
+            so = [np.nanmean(a[sel], axis=0) for a in (uo, vo, um, vm)]
+        fig, axs = _maps(lon, lat, 2)
+        _map_panel(axs[0], lon, lat, so[0], so[1], smax, "altimetry", vs, boundaries, letter="a")
+        _map_panel(axs[1], lon, lat, so[2], so[3], smax, label, vs, boundaries, letter="b")
+        _save(fig, odir / f"geostrophy_season_{n}.jpg", st["dpi"],
+              f"{n} mean surface geostrophic current ({int(sel.sum())} days)")
+    # Skill per cell over time: correlation and veering, and the RMS difference
     corr, ang, _ = _vec_corr(uo, vo, um, vm, axis=0)
     with np.errstate(invalid="ignore"):
         rmsd = np.sqrt(np.nanmean((uo - um) ** 2 + (vo - vm) ** 2, axis=0))
     corr, ang, rmsd = (np.where(enough, a, np.nan) for a in (corr, ang, rmsd))
-    fig, axs = plt.subplots(1, 3, figsize=(22, 5.6), constrained_layout=True)
+    fig, axs = _maps(lon, lat, 2)
     _map_panel(axs[0], lon, lat, None, None, 1, "vector correlation (daily anomalies)", 1,
-               boundaries, cmap="viridis", field=corr, vlim=(0, 1), label="|complex correlation|")
+               boundaries, cmap="viridis", field=corr, vlim=(0, 1), label="|complex correlation|",
+               letter="a")
     _map_panel(axs[1], lon, lat, None, None, 1, "veering, model relative to altimetry", 1,
-               boundaries, cmap="twilight_shifted", field=ang, vlim=(-180, 180), label="angle (°)")
-    _map_panel(axs[2], lon, lat, None, None, 1, "RMS vector difference", 1, boundaries,
+               boundaries, cmap="twilight_shifted", field=ang, vlim=(-180, 180), label="angle (°)",
+               letter="b")
+    _save(fig, odir / "geostrophy_skill_maps.jpg", st["dpi"], f"{label} vs altimetry: daily skill")
+    fig, axs = _maps(lon, lat, 1)
+    _map_panel(axs[0], lon, lat, None, None, 1, "RMS vector difference", 1, boundaries,
                cmap="magma", field=rmsd, vlim=(0, float(np.nanpercentile(rmsd, 98)) or 0.1),
                label="m/s")
-    fig.savefig(odir / "geostrophy_skill_maps.jpg", dpi=st["dpi"])
-    plt.close(fig)
+    _save(fig, odir / "geostrophy_skill_rmsd.jpg", st["dpi"], f"{label} vs altimetry: daily RMS difference")
     # Daily skill
     rows = []
     for k, day in enumerate(days):

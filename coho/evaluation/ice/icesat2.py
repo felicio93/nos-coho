@@ -313,30 +313,31 @@ def make_plots(cfg: dict, ds, odir: Path, label: str = "model"):
     else:
         x0, x1 = float(lon[ok].min()) - 1, float(lon[ok].max()) + 1
         y0, y1 = float(lat[ok].min()) - 0.5, float(lat[ok].max()) + 0.5
+    from coho.core.plot_style import map_colorbar, map_panels, map_title, save_map
     vmax = float(np.nanpercentile(obs[ok], 98))
     dlim = float(np.nanpercentile(np.abs(mod[ok] - obs[ok]), 95))
-    panels = ((obs, "ICESat-2", "viridis", 0, vmax),
-              (mod, label, "viridis", 0, vmax),
-              (mod - obs, f"{label} - ICESat-2", "RdBu_r", -dlim, dlim))
-    fig, axs = plt.subplots(1, 3, figsize=(16, 5), constrained_layout=True)
+    span = f"{t[ok].min():%Y-%m-%d} to {t[ok].max():%Y-%m-%d}"
     # largest differences drawn last, so they are not hidden under others
     order = np.argsort(np.abs(mod - obs))
     k = order[ok[order]]
-    for ax, (v, title, cmap, lo, hi_) in zip(axs, panels):
-        sc = ax.scatter(lon[k], lat[k], c=v[k], s=3, cmap=cmap, vmin=lo,
-                        vmax=hi_, rasterized=True)
-        fig.colorbar(sc, ax=ax, label="m", shrink=0.85)
+
+    def panel(fig, ax, v, title, cmap, lo, hi_, cbar, letter=None):
+        sc = ax.scatter(lon[k], lat[k], c=v[k], s=3, cmap=cmap, vmin=lo, vmax=hi_,
+                        rasterized=True, zorder=6)
         _draw_boundaries(ax, bnd)
-        ax.set_xlim(x0, x1)
-        ax.set_ylim(y0, y1)
-        ax.set_title(title, fontweight="bold")
-        ax.set_xlabel("Longitude")
-    axs[0].set_ylabel("Latitude")
-    fig.suptitle("Total freeboard along the ICESat-2 tracks "
-                 f"({t[ok].min():%Y-%m-%d} to {t[ok].max():%Y-%m-%d})",
-                 fontweight="bold")
-    fig.savefig(odir / "icesat2_maps.jpg", dpi=dpi)
-    plt.close(fig)
+        map_colorbar(fig, sc, ax, cbar)
+        map_title(ax, title, letter)
+
+    fig, axs = map_panels([x0, x1, y0, y1], 2)
+    panel(fig, axs[0], obs, "ICESat-2 ATL10", "viridis", 0, vmax, "total freeboard (m)", "a")
+    panel(fig, axs[1], mod, label, "viridis", 0, vmax, "total freeboard (m)", "b")
+    save_map(fig, odir / "icesat2_maps.jpg", dpi,
+             f"Total freeboard along the ICESat-2 tracks ({span})")
+    fig, axs = map_panels([x0, x1, y0, y1], 1)
+    panel(fig, axs[0], mod - obs, f"{label} - ICESat-2", "RdBu_r", -dlim, dlim,
+          "freeboard difference (m)")
+    save_map(fig, odir / "icesat2_maps_difference.jpg", dpi,
+             f"Total freeboard, model - ICESat-2 ({span})")
     print(f"  [icesat2] plots -> {odir}")
 
 

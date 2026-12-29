@@ -279,6 +279,15 @@ def _merge_maps(cfg, st):
 _G = {}
 
 
+def map_vmax(cfg, amp) -> float:
+    """One colour scale for every amplitude map: 0 to the largest amplitude of
+    any constituent, rounded up to 0.5 m (tides_map_vmax overrides it)."""
+    if cfg.get("tides_map_vmax"):
+        return float(cfg["tides_map_vmax"])
+    top = float(np.nanmax(amp)) if np.isfinite(amp).any() else 1.0
+    return max(0.5, float(np.ceil(top / 0.5) * 0.5))
+
+
 def _map_task(task):
     import matplotlib.tri as mtri
     from coho.core.plot_style import make_frame_tripcolor
@@ -329,10 +338,7 @@ def _draw_maps(cfg, st, ds, label):
             break
     names = [str(n) for n in ds["constituent"].values]
     amp, pha = ds["amplitude"].values.astype("f8"), ds["phase"].values.astype("f8")
-    vmax = {}
-    for n in st["map_names"]:
-        a = amp[names.index(n)]
-        vmax[n] = float(np.nanpercentile(a, 99)) if np.isfinite(a).any() else 1.0
+    vmax = dict.fromkeys(st["map_names"], map_vmax(cfg, amp))
     _G.update(names=names, amp=amp, pha=pha, vmax=vmax, triang=triang, interval=st["phase_interval"],
               cmap=st["cmap"], dpi=st["dpi"], boundaries=boundaries, depth=depth,
               isobaths=[float(v) for v in cfg.get("isobaths", [200, 2000]) or []],
@@ -456,6 +462,10 @@ def _station_plots(df, st, odir, label, boundaries, extent):
     main = _main_constituents(df)
     ncol = 3
     nrow = -(-len(main) // ncol)
+    # one amplitude range for every panel (observed and model, both fits)
+    dm = df[df["constituent"].isin(main)]
+    hi = float(np.nanmax(np.r_[dm["obs_amp"], dm["model_amp"], dm["noaa_amp"].dropna()])) * 1.08 \
+        if len(dm) else 1.0
     for kind in ("amp", "phase"):
         fig, axs = plt.subplots(nrow, ncol, figsize=(4.4 * ncol, 4.2 * nrow),
                                 constrained_layout=True, squeeze=False)
@@ -463,7 +473,6 @@ def _station_plots(df, st, odir, label, boundaries, extent):
             d = df[df["constituent"] == c]
             if kind == "amp":
                 xo, ym = d["obs_amp"], d["model_amp"]
-                hi = float(np.nanmax(np.r_[xo, ym])) * 1.08 if len(d) else 1.0
                 ax.plot([0, hi], [0, hi], "k--", lw=1)
                 ax.scatter(xo, ym, s=18, color="tab:blue", label="vs this run's CO-OPS fit")
                 if d["noaa_amp"].notna().any():
@@ -483,6 +492,7 @@ def _station_plots(df, st, odir, label, boundaries, extent):
                 if d["noaa_amp"].notna().any():
                     ax.scatter(d["noaa_amp"], d["phase_diff_noaa"], s=12, marker="x",
                                color="tab:red", label="vs NOAA constants")
+                ax.set_xlim(0, hi)
                 ax.set_ylim(-180, 180)
                 ax.set_yticks(range(-180, 181, 60))
                 ax.set_xlabel("observed amplitude (m)")
@@ -501,26 +511,25 @@ def _station_plots(df, st, odir, label, boundaries, extent):
         fig.savefig(odir / f"tides_{'amplitude' if kind == 'amp' else 'phase'}.jpg", dpi=st["dpi"])
         plt.close(fig)
 
+    from coho.core.plot_style import map_colorbar, map_panels, map_title, save_map
+    if not extent:
+        lo, la = df["lon"].to_numpy(float), df["lat"].to_numpy(float)
+        extent = [lo.min() - 1, lo.max() + 1, la.min() - 1, la.max() + 1]
     for c in main[:4]:
         d = df[df["constituent"] == c]
-        fig, axs = plt.subplots(1, 2, figsize=(14, 5.2), constrained_layout=True)
         lim_a = max(0.02, float(np.nanpercentile(np.abs(d["amp_diff"]), 95)))
-        for ax, col, cm, lim, lab in ((axs[0], "amp_diff", "RdBu_r", lim_a, "amplitude, model - obs (m)"),
-                                      (axs[1], "phase_diff", "PuOr_r", 60.0, "phase, model - obs (°)")):
+        fig, axs = map_panels(extent, 2)
+        for ax, col, cm, lim, lab, ttl, let in (
+                (axs[0], "amp_diff", "RdBu_r", lim_a, "model - obs (m)", f"{c} amplitude error", "a"),
+                (axs[1], "phase_diff", "PuOr_r", 60.0, "model - obs (°)", f"{c} phase error", "b")):
             _draw_boundaries(ax, boundaries)
-            sc = ax.scatter(d["lon"] % 360 if extent and extent[1] > 180 else d["lon"], d["lat"],
+            sc = ax.scatter(d["lon"] % 360 if extent[1] > 180 else d["lon"], d["lat"],
                             c=d[col], cmap=cm, vmin=-lim, vmax=lim, s=40, edgecolors="k",
                             linewidths=0.4, zorder=6)
-            fig.colorbar(sc, ax=ax, shrink=0.85).set_label(lab)
-            if extent:
-                ax.set_xlim(extent[0], extent[1])
-                ax.set_ylim(extent[2], extent[3])
-            ax.set_aspect("equal")
-            ax.set_xlabel("Longitude (°E)")
-            ax.set_ylabel("Latitude (°N)")
-        fig.suptitle(f"{label}: {c} error at CO-OPS stations", fontweight="bold")
-        fig.savefig(odir / f"tides_error_map_{c}.jpg", dpi=st["dpi"])
-        plt.close(fig)
+            map_colorbar(fig, sc, ax, lab)
+            map_title(ax, ttl, let)
+        save_map(fig, odir / f"tides_error_map_{c}.jpg", st["dpi"],
+                 f"{label}: {c} error at CO-OPS stations ({st['start']} to {st['end']})")
 
 
 def analyze(cfg):

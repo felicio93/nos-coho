@@ -77,7 +77,10 @@ def run_geostrophy(a):
         fig.savefig(out / "geostrophy_sections.jpg", dpi=a.dpi)
         plt.close(fig)
 
-    for name in ("geostrophy_mean.jpg", "geostrophy_eke.jpg", "geostrophy_skill_maps.jpg"):
+    for name in ("geostrophy_mean.jpg", "geostrophy_mean_difference.jpg", "geostrophy_eke.jpg",
+                 "geostrophy_eke_ratio.jpg", "geostrophy_skill_maps.jpg", "geostrophy_skill_rmsd.jpg",
+                 "geostrophy_season_DJF.jpg", "geostrophy_season_MAM.jpg",
+                 "geostrophy_season_JJA.jpg", "geostrophy_season_SON.jpg"):
         files = [d / name for d in dirs]
         if not all(f.exists() for f in files):
             continue
@@ -97,4 +100,5 @@ def run_geostrophy(a):
             yy += im.height + band
         canvas.save(out / name, quality=88)
     print(f"  Written: {out}/geostrophy_summary.csv, geostrophy_daily.jpg, geostrophy_sections.jpg, "
-          f"geostrophy_mean.jpg / _eke / _skill_maps (runs stacked)")
+          f"the per-run map figures stacked (geostrophy_mean, _mean_difference, _eke, _eke_ratio, "
+          f"_skill_maps, _skill_rmsd, _season_<S>)")

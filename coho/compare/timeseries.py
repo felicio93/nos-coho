@@ -7,6 +7,7 @@ from pathlib import Path  # noqa: F401
 
 from coho.evaluation import plot_common as pc  # noqa: F401
 from coho.compare.common import *  # noqa: F401,F403
+from coho.core.compare import break_gaps
 
 
 def _param_start(param_nml: Path):
@@ -140,7 +141,7 @@ def run_timeseries(a):
             fig, ax = plt.subplots(figsize=(15, 4.5), constrained_layout=True)
             if obs is not None:
                 o = obs.loc[t0:t1]
-                ax.plot(o.index, o.values, color="k", lw=1.2, label="Observed")
+                ax.plot(*break_gaps(o.index, o.values), color="k", lw=1.2, label="Observed")
             for k, (p, lab, m) in enumerate(zip(pids, labels, kw["mods"])):
                 if m is None:
                     continue
@@ -157,7 +158,7 @@ def run_timeseries(a):
                                      "depth_m": e0["depth"], "run": f"M{p}",
                                      "label": lab, "n": n, "bias": bias,
                                      "rmse": rmse, "r2": r2})
-                ax.plot(m.index, m.values, color=colors[k % 10], lw=0.9,
+                ax.plot(*break_gaps(m.index, m.values), color=colors[k % 10], lw=0.9,
                         alpha=0.9, label=txt)
             ax.set_xlim(t0, t1)
             if var in lims:

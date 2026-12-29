@@ -166,10 +166,9 @@ def run_icesat2(a):
     gx = np.arange(ix.min(), ix.max() + 2) * bd
     gy = np.arange(iy.min(), iy.max() + 2) * bd
     x0, x1, y0, y1 = gx[0], gx[-1], gy[0], gy[-1]
-    ph = float(np.clip(6.0 * (y1 - y0) / max(x1 - x0, 1e-6), 2.5, 7.0))
+    from coho.core.plot_style import map_colorbar, map_panels, map_title, save_map
     lim = a.diff_lim
-    fig, axes = plt.subplots(1, n, figsize=(6.0 * n + 1.0, ph + 1.0),
-                             constrained_layout=True, squeeze=False)
+    fig, axes = map_panels([x0, x1, y0, y1], n)
     for r, lab in enumerate(labels):
         d = (common[f"mod{r}"] - common["obs"]).values
         s = np.zeros((len(gy) - 1, len(gx) - 1))
@@ -178,19 +177,13 @@ def run_icesat2(a):
         np.add.at(c, (iy - iy.min(), ix - ix.min()), 1)
         with np.errstate(invalid="ignore", divide="ignore"):
             grid = np.where(c >= a.min_points, s / c, np.nan)
-        ax = axes[0, r]
+        ax = axes[r]
         sc = ax.pcolormesh(gx, gy, grid, cmap="RdBu_r", vmin=-lim, vmax=lim)
-        ax.set_xlim(x0, x1)
-        ax.set_ylim(y0, y1)
-        ax.set_aspect("equal")
         ax.set_facecolor("0.9")
-        ax.set_title(lab, fontweight="bold")
-    fig.colorbar(sc, ax=list(axes[0]), shrink=0.85, extend="both").set_label(
-        "Mean model - ICESat-2 freeboard (m)")
-    fig.suptitle(f"Mean freeboard difference per {bd:g} deg box "
-                 f"(>= {a.min_points} bins)", fontweight="bold")
-    fig.savefig(out / "icesat2_bias_map.jpg", dpi=a.dpi)
-    plt.close(fig)
+        map_colorbar(fig, sc, ax, "model - ICESat-2 freeboard (m)", extend="both")
+        map_title(ax, lab, "abcdefghij"[r] if n > 1 else None)
+    save_map(fig, out / "icesat2_bias_map.jpg", a.dpi,
+             f"Mean freeboard difference per {bd:g} deg box (>= {a.min_points} bins)")
     for f in ("icesat2_skill.csv", "icesat2_skill_monthly.csv",
               "icesat2_scatter.jpg", "icesat2_by_freeboard.jpg",
               "icesat2_monthly.jpg", "icesat2_bias_map.jpg"):

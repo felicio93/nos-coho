@@ -437,10 +437,11 @@ def _plot(obs_idx, obs_vals, mod_idx, mod_vals,
     import matplotlib.pyplot as plt
     import matplotlib.dates as mdates
 
+    from coho.core.compare import break_gaps
     fig, ax = plt.subplots(figsize=(15, 3))
-    ax.plot(obs_idx, obs_vals, label="Observed",
+    ax.plot(*break_gaps(obs_idx, obs_vals), label="Observed",
             color="k",    linewidth=1)
-    ax.plot(mod_idx, mod_vals, label=mod_label,
+    ax.plot(*break_gaps(mod_idx, mod_vals), label=mod_label,
             color=color,  linewidth=1)
     ax.set_title(title, fontsize=10)
     ax.set_ylabel(ylabel)

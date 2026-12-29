@@ -136,6 +136,15 @@ def test_transects(tmp_path):
         for v in ("temperature", "salinity", "crossTransectVelocity"):
             assert (o / f"{name}_{v}.gif").exists()
             assert len(list((o / "frames" / name).glob(f"{v}__*.jpg"))) == 4
+            assert (o / f"{name}_{v}_mean.jpg").exists()
+    # time mean over the 4 frames of both output formats: the steady fields
+    dep, val, nfr, t0, t1 = pt.mean_section(o / "frames" / "eastward", "crossTransectVelocity")
+    assert nfr == 4 and t0.startswith("2025-06-30") and t1.startswith("2025-07-01")
+    assert np.isfinite(val).any()
+    np.testing.assert_allclose(val[np.isfinite(val)], 0.3, atol=1e-5)
+    dep, val, *_ = pt.mean_section(o / "frames" / "eastward", "temperature")
+    ok = np.isfinite(val)
+    np.testing.assert_allclose(val[ok], 1 + 9 * np.exp(-dep[ok] / 50.0), rtol=1e-4)
     # derived velocity: across the eastward line = northward 0.3, along = 0.1
     st = pt.settings(c)
     tr = trs["eastward"]
@@ -214,6 +223,10 @@ def test_tidal_analysis(tmp_path):
         assert np.abs(td.phase_difference(ds["phase"].sel(constituent=n).values, true[n][1])).max() < 0.05
     ds.close()
     assert (o / "map_M2.jpg").exists() and (o / "tides.done").exists()
+    assert (o / "tides_error_map_M2.jpg").exists()
+    amp = np.stack([true[n][0] for n in names])
+    assert tp.map_vmax(c, amp) == np.ceil(amp.max() / 0.5) * 0.5
+    assert tp.map_vmax(dict(c, tides_map_vmax=2.0), amp) == 2.0
     d = pd.read_csv(o / "tides_stations.csv", dtype={"station_id": str})
     m2 = d[d["constituent"] == "M2"]
     np.testing.assert_allclose(m2["model_amp"] / m2["obs_amp"], 1 / 1.1, rtol=1e-3)
@@ -278,7 +291,9 @@ def test_geostrophy(tmp_path):
         gs.extract_group(c, grp)
     gs.analyze(c)
     o = gs.out_dir(c)
-    for f in ("geostrophy.done", "geostrophy_mean.jpg", "geostrophy_eke.jpg", "geostrophy_daily.gif",
+    for f in ("geostrophy.done", "geostrophy_mean.jpg", "geostrophy_mean_difference.jpg",
+              "geostrophy_eke.jpg", "geostrophy_eke_ratio.jpg", "geostrophy_skill_maps.jpg",
+              "geostrophy_skill_rmsd.jpg", "geostrophy_daily.gif",
               "geostrophy_sections.csv", "geostrophy_summary.csv"):
         assert (o / f).exists(), f
     daily = pd.read_csv(o / "geostrophy_daily.csv")

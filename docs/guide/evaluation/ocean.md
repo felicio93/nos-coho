@@ -51,9 +51,12 @@ u = -g/f dh/dy and v = g/f dh/dx for model and altimetry with the same
 differences, removes each day's domain mean (datum), and leaves out
 ice-flagged days, a coastal band (`geostrophy_coast_km`) and the
 equatorial band. Outputs in `P{ID}/P{ID}_geostrophy/`: mean maps over the
-days both have per cell (`geostrophy_mean.jpg`), eddy kinetic energy,
-seasonal means, skill maps (vector correlation, veering, RMS vector
-difference per cell), daily spatial skill (`geostrophy_daily.csv/.jpg`),
+days both have per cell, altimetry and model side by side
+(`geostrophy_mean.jpg`) and their difference (`geostrophy_mean_difference.jpg`),
+eddy kinetic energy (`geostrophy_eke.jpg`, ratio in `geostrophy_eke_ratio.jpg`),
+one figure per season (`geostrophy_season_DJF.jpg` ...), skill maps (vector
+correlation and veering in `geostrophy_skill_maps.jpg`, RMS vector difference
+in `geostrophy_skill_rmsd.jpg`), daily spatial skill (`geostrophy_daily.csv/.jpg`),
 a summary per `geostrophy_depth_bands`, the current across
 `geostrophy_sections`, and a daily GIF. `utils/compare_runs.py
 geostrophy` compares runs.
