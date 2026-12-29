@@ -15,6 +15,8 @@
 #SBATCH --mail-user={{MAILUSER}}
 #SBATCH --mail-type=NONE
 
+export PYTHONUNBUFFERED=1   # prints reach the log even if the job is killed
+
 set -e
 
 echo "=== plot_outputs_ww3 GIF assembly ==="

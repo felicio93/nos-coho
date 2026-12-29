@@ -19,6 +19,8 @@
 #SBATCH --mail-user={{MAILUSER}}
 #SBATCH --mail-type=NONE
 
+export PYTHONUNBUFFERED=1   # prints reach the log even if the job is killed
+
 set -e
 
 DAY=$(sed -n "${SLURM_ARRAY_TASK_ID}p" {{MANIFEST}})

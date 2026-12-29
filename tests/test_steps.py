@@ -299,3 +299,20 @@ def test_geostrophic_stencil():
     np.testing.assert_allclose(u[0], expect, rtol=1e-6)
     np.testing.assert_allclose(v[0], 0, atol=1e-12)
     assert np.isnan(geostrophic(np.zeros((1, 3, 3)), np.arange(3.0), np.array([-1.0, 0.0, 1.0]))[0]).all()
+
+
+def test_barycentric_far_points_bounded():
+    """Grid cells far off the mesh (land, other basins) are found outside
+    without searching the whole mesh; inside points interpolate a plane exactly."""
+    from coho.evaluation.ocean.geostrophy import _barycentric
+    gx, gy = np.meshgrid(np.linspace(0, 1, 41), np.linspace(0, 1, 41))
+    x, y = gx.ravel(), gy.ravel()
+    k = np.arange(40 * 41).reshape(40, 41)[:, :40].ravel()   # lower-left corner of each square
+    tris = np.r_[np.c_[k, k + 1, k + 42], np.c_[k, k + 42, k + 41]]
+    px = np.r_[0.3337, 0.71, 0.05, 5.0, 40.0, -30.0]
+    py = np.r_[0.5113, 0.2, 0.93, 5.0, -20.0, 60.0]
+    nodes, w, inside = _barycentric(x, y, tris, px, py, radius=0.1)
+    assert inside.tolist() == [True, True, True, False, False, False]
+    f = 2.0 * x - 3.0 * y + 1.0
+    got = (w * f[nodes]).sum(axis=1)[inside]
+    assert np.allclose(got, 2.0 * px[:3] - 3.0 * py[:3] + 1.0)

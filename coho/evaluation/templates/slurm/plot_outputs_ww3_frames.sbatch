@@ -18,6 +18,8 @@
 #SBATCH --mail-user={{MAILUSER}}
 #SBATCH --mail-type=NONE
 
+export PYTHONUNBUFFERED=1   # prints reach the log even if the job is killed
+
 set -e
 
 # Task k renders manifest lines (k-1)*N+1 .. k*N (N = files per task, so the

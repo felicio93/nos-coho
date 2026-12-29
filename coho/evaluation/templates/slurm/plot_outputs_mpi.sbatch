@@ -18,6 +18,8 @@
 #SBATCH --mail-user={{MAILUSER}}
 #SBATCH --mail-type=NONE
 
+export PYTHONUNBUFFERED=1   # prints reach the log even if the job is killed
+
 set -e
 
 # MPI environment for mpi4py (machine profile site.mpi_python.setup; on

@@ -237,10 +237,11 @@ def _cell_index(x, y, lon, lat):
     return np.where(ok, i * lon.size + j, -1)
 
 
-def _barycentric(x, y, tris, px, py):
+def _barycentric(x, y, tris, px, py, radius):
     """Containing triangle and barycentric weights of the points (px, py):
-    (nodes (n, 3), weights (n, 3), inside (n,)). Only the triangles near the
-    points are searched."""
+    (nodes (n, 3), weights (n, 3), inside (n,)). Only the triangles with a
+    node within `radius` of a point are searched, so memory stays bounded by
+    the mesh size however far from the mesh the points are (land cells)."""
     import matplotlib.tri as mtri
     from scipy.spatial import cKDTree
     n = px.size
@@ -249,12 +250,9 @@ def _barycentric(x, y, tris, px, py):
     inside = np.zeros(n, dtype=bool)
     if n == 0:
         return nodes, w, inside
-    # nodes within a few local spacings of the points, and their triangles
-    tree = cKDTree(np.c_[x, y])
-    d, _ = tree.query(np.c_[px, py], k=2)
-    near = tree.query_ball_point(np.c_[px, py], r=np.maximum(4 * d[:, 1], 1e-6))
-    keep = np.zeros(x.size, dtype=bool)
-    keep[np.unique(np.concatenate([np.asarray(v, dtype=np.int64) for v in near]))] = True
+    # nodes within `radius` of a point, and their triangles
+    dn, _ = cKDTree(np.c_[px, py]).query(np.c_[x, y], distance_upper_bound=radius)
+    keep = np.isfinite(dn)
     sel = tris[keep[tris].any(axis=1)]
     if not sel.size:
         return nodes, w, inside
@@ -402,7 +400,9 @@ def extract_group(cfg, gid):
     dense = cnt >= max(1, st["min_nodes"])
     LON, LAT = np.meshgrid(lon, lat)
     sparse = np.flatnonzero(~dense)
-    bnodes, bw, bin_ = _barycentric(x, y, tris, LON.ravel()[sparse], LAT.ravel()[sparse])
+    cellsize = float(np.hypot(np.median(np.diff(lon)), np.median(np.diff(lat))))
+    bnodes, bw, bin_ = _barycentric(x, y, tris, LON.ravel()[sparse], LAT.ravel()[sparse],
+                                    2.5 * cellsize)
     sparse, bnodes, bw = sparse[bin_], bnodes[bin_], bw[bin_]
     tide = _tide_model(cfg, st)
     print(f"  {gid}: {len(files)} {fmt} I/O file(s), {len(days)} day(s), grid {lat.size} x "
