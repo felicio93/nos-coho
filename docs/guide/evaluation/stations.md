@@ -2,6 +2,19 @@
 
 Code in `coho/evaluation/stations/`; settings in `postprocess.yaml`, switches in `steps.yaml`. Back to [Evaluation](index.md).
 
+## `plot_stations`
+
+Maps of the stations in `fix/station.in`, one figure per kind of data, in
+`P{ID}/P{ID}_stations/`: every station line with an observation network id
+(`[VARS],<id>,<SOURCE>,<name>` with CO-OPS, NDBC or USGS) goes on the map of
+each of its variables (`stations_water_level.jpg`, `stations_water_temperature.jpg`,
+`stations_salinity.jpg`, `stations_air_pressure.jpg`, `stations_wind.jpg`,
+`stations_wave_height.jpg`, ...), labelled with its id. Each kind has its own
+marker, and the colours of the `station_skill` / `wave_skill` time series. Station
+lines without an id go on `stations_no_id.jpg`, labelled with their name or line
+number. `stations.csv` lists every line. Needs only `fix/station.in` (and the mesh
+for the coastline), so it can run before the model.
+
 ## `download_coops` / `download_ndbc` → `station_skill`
 
 station time

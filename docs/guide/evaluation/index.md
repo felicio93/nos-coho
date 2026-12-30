@@ -29,6 +29,7 @@ finished work (`--refresh` clears the markers).
 | `download_adt` | transfer / login node | all | Copernicus Marine gridded altimetry ADT (account needed) |
 | `compare_geostrophy` | SLURM jobs | all | surface geostrophic currents vs altimetry |
 | `compare_sst` | SLURM jobs | all 3D (not `schism_2d`) | model vs satellite SST (daily frames + GIF, skill) |
+| `plot_stations` | interactive | all | maps of the fix/station.in stations, one per kind of data, labelled by id |
 | `station_skill` | interactive | all | CO-OPS / NDBC time series vs the model station output |
 | `plot_river_flow` | interactive | all | river source maps over the run |
 | `collocate_argo` | SLURM jobs | all 3D (not `schism_2d`) | Argo T/S profiles vs the model (OCSTrack) |

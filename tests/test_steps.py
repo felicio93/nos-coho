@@ -355,3 +355,50 @@ def test_barycentric_far_points_bounded():
     f = 2.0 * x - 3.0 * y + 1.0
     got = (w * f[nodes]).sum(axis=1)[inside]
     assert np.allclose(got, 2.0 * px[:3] - 3.0 * py[:3] + 1.0)
+
+
+def test_station_maps(tmp_path):
+    from coho.evaluation.stations import station_maps as sm
+    c = syn.cfg(tmp_path)
+    fix = tmp_path / f"M{c['project_id']}" / "fix"
+    fix.mkdir(parents=True)
+    rows = ["1 1 1 1 1 1 1 1 1 !flags", "8 !nsta",
+            "1 -160.57 55.34 0 ![WL,T],9459450,CO-OPS,Sand Point",
+            "2 199.43 55.34 -1 ![T],9459450,CO-OPS,Sand Point",       # same station, sensor depth
+            "3 -168.0 57.0 0 ![HS,TM01,DM,AIR_PRESSURE,WIND,T],46035,NDBC,Central Bering",
+            "4 -165.4 64.5 0 ![WL],15565447,USGS,Nome River",
+            "5 -170.0 60.0 0 ![XX],ABC1,NDBC,odd token",
+            "6 187.112 51.988 0 ! modulation1",
+            "7 196.639 54.798 -4.572 ![CU],CO-OPS,UNI1901",
+            "8 190.0 58.0 0"]
+    (fix / "station.in").write_text("\n".join(rows) + "\n")
+    lines = sm.read_station_lines(fix / "station.in")
+    assert len(lines) == 8
+    assert [s["has_id"] for s in lines] == [True, True, True, True, True, False, False, False]
+    assert lines[6]["tokens"] == ["CU"] and lines[6]["name"] == "UNI1901"
+    assert sm.run_station_maps(c)
+    o = sm.out_dir(c)
+    for k in ("water_level", "water_temperature", "air_pressure", "wind", "wave_height",
+              "wave_period", "wave_direction"):
+        assert (o / f"stations_{k}.jpg").exists(), k
+    assert (o / "stations_other_xx.jpg").exists() and (o / "stations_no_id.jpg").exists()
+    assert not (o / "stations_salinity.jpg").exists() and (o / "stations.done").exists()
+    df = pd.read_csv(o / "stations.csv")
+    assert df.loc[df["index"] == 2, "kinds"].item() == "water_temperature"
+    import matplotlib.pyplot as plt
+    calls = []
+    orig = sm._map
+    sm._map = lambda cfg, ss, extent, bnd, title, *a, **k: calls.append((title, len(ss)))
+    try:
+        sm.run_station_maps(c)
+    finally:
+        sm._map = orig
+    assert ("Water temperature stations (2: 1 CO-OPS, 1 NDBC)", 2) in calls   # Sand Point once
+    # one colour per kind, the time-series colours
+    from coho.evaluation.stations.station_skill import VAR_PLAN
+    from coho.evaluation.waves.wave_skill_ww3 import WAVE_VAR_PLAN
+    assert sm.KINDS["water_level"][2] == VAR_PLAN["WL"]["color"]
+    assert sm.KINDS["salinity"][2] == VAR_PLAN["S"]["color"]
+    assert sm.KINDS["air_pressure"][2] == VAR_PLAN["AIR_PRESSURE"]["color"]
+    assert sm.KINDS["wave_height"][2] == WAVE_VAR_PLAN["HS"][4]
+    assert len({v[3] for v in sm.KINDS.values()}) == len(sm.KINDS)       # distinct markers
