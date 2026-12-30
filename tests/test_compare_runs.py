@@ -137,3 +137,29 @@ def test_new_package_and_coho_command(tmp_path, monkeypatch):
                                       "20", "23", "--out", str(tmp_path / "b")])
     orch.main()
     assert (tmp_path / "b" / "geostrophy_summary.csv").exists()
+
+
+def test_stationskill(cr, tmp_path):
+    for pid, f in (("20", 1.0), ("21", 1.5)):
+        d = _pdir(tmp_path, pid, "station_skill")
+        pd.DataFrame({"station_id": ["9459450", "9459450", "9462620", "9459450"],
+                      "name": "x", "source": "CO-OPS",
+                      "variable": ["water_level", "water_temperature", "water_level", "water_temperature"],
+                      "depth_m": [0.0, 0.0, 0.0, -1.0], "n_points": 100, "mean_obs": 0,
+                      "bias": [0.01 * f, -0.4 * f, 0.02 * f, -9.0], "rmse": [0.1 * f, 0.8 * f, 0.1 * f, 9.0],
+                      "r2": [0.98 / f, 0.9 / f, 0.95 / f, 0.1], "start": "2024-10-01",
+                      "end": "2025-09-30"}).to_csv(d / "skill_metrics.csv", index=False)
+    pd.DataFrame({"station_id": ["46035"], "name": "b", "source": "NDBC", "variable": ["HS"],
+                  "n_points": 50, "mean_obs": 2, "bias": [0.1], "rmse": [0.4], "r2": [0.9],
+                  "start": "", "end": ""}).to_csv(
+        _pdir(tmp_path, "21", "station_skill") / "wave_skill_metrics.csv", index=False)
+    out = tmp_path / "cmp_ss"
+    cr.main(["stationskill", "--root", str(tmp_path), "--runs", "20", "21", "--labels", "a", "b",
+             "--out", str(out)])
+    for f in ("station_skill_water_level.jpg", "station_skill_water_temperature.jpg",
+              "station_skill_HS.jpg", "station_skill_all.csv", "station_skill_summary.csv"):
+        assert (out / f).exists(), f
+    s = pd.read_csv(out / "station_skill_summary.csv")
+    t = s[(s["variable"] == "water_temperature") & (s["label"] == "a")].iloc[0]
+    assert t["stations"] == 1 and t["rmse"] == pytest.approx(0.8)      # the shallowest entry
+    assert s[s["variable"] == "HS"]["label"].tolist() == ["b"]

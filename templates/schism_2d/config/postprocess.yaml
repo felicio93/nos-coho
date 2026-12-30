@@ -202,6 +202,22 @@ station_skill_resample: "1h"
 #   station : each figure its own range
 station_skill_ylim: global
 
+# Skill maps (station_skill -> skill_map_<var>.jpg, wave_skill ->
+# wave_skill_map_<var>.jpg): R², RMSE and bias per station, side by side.
+# Colour limits per variable and metric; a variable or metric left out gets
+# R² 0..1, RMSE 0..98th percentile, bias symmetric (98th percentile of |bias|).
+station_skill_map_labels: true   # station ids on the skill maps
+station_skill_map_limits:
+  water_level:       {r2: [0, 1], rmse: [0, 0.5], bias: [-0.3, 0.3]}
+  water_temperature: {r2: [0, 1], rmse: [0, 3],   bias: [-3, 3]}
+  salinity:          {r2: [0, 1], rmse: [0, 3],   bias: [-3, 3]}
+  air_pressure:      {r2: [0, 1], rmse: [0, 3],   bias: [-3, 3]}
+  windx:             {r2: [0, 1], rmse: [0, 5],   bias: [-3, 3]}
+  windy:             {r2: [0, 1], rmse: [0, 5],   bias: [-3, 3]}
+  HS:                {r2: [0, 1], rmse: [0, 1],   bias: [-0.5, 0.5]}
+  TM01:              {r2: [0, 1], rmse: [0, 3],   bias: [-2, 2]}
+  DM:                {r2: [0, 1], rmse: [0, 90],  bias: [-45, 45]}
+
 # -----------------------------------------------------------------------------
 # plot_river_flow: river source maps over the whole run (one figure each:
 # max / min / mean prescribed discharge, dates of max and min, % of time the
@@ -210,6 +226,7 @@ station_skill_ylim: global
 # -----------------------------------------------------------------------------
 river_flow_cmap: RdYlBu_r            # blue (low) -> red (high), all maps
 river_flow_background_lim: [-200, 50] # elevation range of the grey background (m)
+river_flow_flow_range: null      # m3/s: log colour scale of the flow maps (null = smallest .. largest)
 river_flow_marker_size: 14
 river_flow_dpi: 200
 
@@ -244,6 +261,9 @@ tides_map_cmap: turbo
 tides_phase_interval: 30         # degrees between cotidal lines
 tides_map_vmax: null             # m; null = largest 99.9th-percentile amplitude of any constituent (up to tides_max_amplitude), rounded up to 0.5 m
 tides_max_amplitude: 10.0        # m; larger fitted amplitudes are failed fits: left out of the scale and blank on the maps
+tides_error_amp_range: [-0.2, 0.2]   # m: model - obs amplitude on tides_error_map_<C>.jpg
+tides_error_phase_range: [-60, 60]   # degrees: model - obs phase on the error maps
+tides_scatter_amp_max: null          # m: axes of tides_amplitude.jpg (null = largest amplitude + 8 %)
 tides_station_step: 1h           # station series sampled at every full step ...
 tides_station_tolerance: 10min   # ... from the nearest value within this
 tides_min_amplitude: 0.01        # m; phase statistics only where the observed amplitude reaches this
@@ -284,6 +304,10 @@ geostrophy_sections: null        # [{name: ..., points: [[lon, lat], [lon, lat],
 geostrophy_frame_every_days: 2
 geostrophy_vector_step: 4        # one arrow every N cells
 geostrophy_speed_max: null       # colour limit (m/s); null = 99th percentile of the mean
+geostrophy_diff_range: null       # m/s: mean speed difference map (null = 98th percentile of |difference|)
+geostrophy_eke_max: null          # m2/s2: EKE maps (null = 99th percentile of the altimetry EKE)
+geostrophy_eke_ratio_range: [-1, 1]   # log10(model EKE / altimetry EKE)
+geostrophy_rmsd_max: null         # m/s: RMS vector difference map (null = 98th percentile)
 geostrophy_label: null
 geostrophy_workers: 8
 geostrophy_dpi: 130

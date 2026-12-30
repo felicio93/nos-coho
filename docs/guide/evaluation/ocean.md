@@ -6,6 +6,11 @@ Code in `coho/evaluation/ocean/`; settings in `postprocess.yaml`, switches in `s
 
 LEO L3S-DY satellite SST vs model
 daily mean (two-stage SLURM: frames then GIF).
+`download_sst` also keeps a surface field from the product's `l2p_flags`
+(water, ice, land; the ice bit is the CMC sea-ice analysis above 15 %), so the
+satellite panel shows sea ice white, cloud (water with no SST) gray and land
+beige (`compare_sst_ice_color`, `_cloud_color`, `_land_color`). Files made before
+it are downloaded again unless `download_sst_surface: false`.
 
 ## `download_argo` → `collocate_argo` → `plot_argo`
 

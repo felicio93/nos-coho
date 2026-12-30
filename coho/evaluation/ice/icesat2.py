@@ -261,7 +261,9 @@ def make_plots(cfg: dict, ds, odir: Path, label: str = "model"):
 
     # -- scatter ------------------------------------------------------------
     sk = skill(obs, mod)
-    hi = float(np.nanpercentile(np.r_[obs[ok], mod[ok]], 99.5)) * 1.05
+    from coho.evaluation import plot_common as pc
+    hi = pc.plot_range(cfg, "icesat2_scatter_range", lambda: (
+        0.0, float(np.nanpercentile(np.r_[obs[ok], mod[ok]], 99.5)) * 1.05))[1]
     fig, ax = plt.subplots(figsize=(5.5, 5), constrained_layout=True)
     h = ax.hist2d(obs[ok], mod[ok], bins=80, range=[[0, hi], [0, hi]],
                   norm=LogNorm(), cmap="viridis")
@@ -291,11 +293,13 @@ def make_plots(cfg: dict, ds, odir: Path, label: str = "model"):
         ax[0].plot(x, monthly["mean_obs"], "ko-", label="ICESat-2")
         ax[0].plot(x, monthly["mean_model"], "s-", color="tab:blue", label=label)
         ax[0].set_ylabel("mean freeboard (m)")
+        ax[0].set_ylim(*pc.plot_range(cfg, "icesat2_monthly_range", (0, None)))
         ax[0].legend(fontsize=8)
         ax[1].bar(x - 0.2, monthly["bias"], 0.4, label="bias", color="tab:red")
         ax[1].bar(x + 0.2, monthly["rmse"], 0.4, label="RMSE", color="tab:gray")
         ax[1].axhline(0, color="k", lw=0.6)
         ax[1].set_ylabel("m")
+        ax[1].set_ylim(*pc.plot_range(cfg, "icesat2_monthly_error_range", (None, None)))
         ax[1].legend(fontsize=8)
         ax[1].set_xticks(x)
         ax[1].set_xticklabels([f"{m}\n(n={n})" for m, n in
@@ -314,8 +318,11 @@ def make_plots(cfg: dict, ds, odir: Path, label: str = "model"):
         x0, x1 = float(lon[ok].min()) - 1, float(lon[ok].max()) + 1
         y0, y1 = float(lat[ok].min()) - 0.5, float(lat[ok].max()) + 0.5
     from coho.core.plot_style import map_colorbar, map_panels, map_title, save_map
-    vmax = float(np.nanpercentile(obs[ok], 98))
-    dlim = float(np.nanpercentile(np.abs(mod[ok] - obs[ok]), 95))
+    fb_lo, vmax = pc.plot_range(cfg, "icesat2_map_range",
+                                lambda: (0.0, float(np.nanpercentile(obs[ok], 98))))
+    d_lo, d_hi = pc.plot_range(cfg, "icesat2_diff_range", lambda: (
+        -float(np.nanpercentile(np.abs(mod[ok] - obs[ok]), 95)),
+        float(np.nanpercentile(np.abs(mod[ok] - obs[ok]), 95))))
     span = f"{t[ok].min():%Y-%m-%d} to {t[ok].max():%Y-%m-%d}"
     # largest differences drawn last, so they are not hidden under others
     order = np.argsort(np.abs(mod - obs))
@@ -329,12 +336,12 @@ def make_plots(cfg: dict, ds, odir: Path, label: str = "model"):
         map_title(ax, title, letter)
 
     fig, axs = map_panels([x0, x1, y0, y1], 2)
-    panel(fig, axs[0], obs, "ICESat-2 ATL10", "viridis", 0, vmax, "total freeboard (m)", "a")
-    panel(fig, axs[1], mod, label, "viridis", 0, vmax, "total freeboard (m)", "b")
+    panel(fig, axs[0], obs, "ICESat-2 ATL10", "viridis", fb_lo, vmax, "total freeboard (m)", "a")
+    panel(fig, axs[1], mod, label, "viridis", fb_lo, vmax, "total freeboard (m)", "b")
     save_map(fig, odir / "icesat2_maps.jpg", dpi,
              f"Total freeboard along the ICESat-2 tracks ({span})")
     fig, axs = map_panels([x0, x1, y0, y1], 1)
-    panel(fig, axs[0], mod - obs, f"{label} - ICESat-2", "RdBu_r", -dlim, dlim,
+    panel(fig, axs[0], mod - obs, f"{label} - ICESat-2", "RdBu_r", d_lo, d_hi,
           "freeboard difference (m)")
     save_map(fig, odir / "icesat2_maps_difference.jpg", dpi,
              f"Total freeboard, model - ICESat-2 ({span})")

@@ -27,7 +27,12 @@ Subsetting (replaces the hard-coded subset.nco / extract.sh):
     original subset.nco did — but computed from the domain bounds rather than
     hard-coded index ranges.
 
-Resume-safe: days already present in obs/sst_leo/ are skipped.
+Also kept: "surface" (0 water, 1 ice, 2 land) from the product's l2p_flags,
+so the maps can show ice (white) apart from cloud (gray, water with no SST).
+
+Resume-safe: days already present in obs/sst_leo/ are skipped (files made
+before the surface field are fetched again unless download_sst_surface:
+false).
 Requires: coho_main (wget + NCO + netCDF4) on the DTN.
 """
 
@@ -46,6 +51,15 @@ FILE_TMPL = ("{ymd}120000-STAR-L3S_GHRSST-SSTsubskin-LEO_Daily-"
              "ACSPO_V2.81-v02.0-fv01.0.nc")
 
 REQUIRED_TOOLS = ["wget", "ncks", "ncap2", "ncrename", "ncatted"]
+
+
+def _has_surface(path) -> bool:
+    import netCDF4
+    try:
+        with netCDF4.Dataset(str(path)) as ds:
+            return "surface" in ds.variables
+    except OSError:
+        return False
 
 
 def _dates(start: date, end: date):
@@ -70,8 +84,11 @@ def _download_day(d: date, cfg: dict, obs_dir: Path, tmp_dir: Path) -> bool:
     ymd  = d.strftime("%Y%m%d")
     out  = obs_dir / f"leosst_{ymd}.nc"
     if out.exists() and out.stat().st_size > 0:
-        print(f"  {ymd}: already present, skipping.")
-        return True
+        if not cfg.get("download_sst_surface", True) or _has_surface(out):
+            print(f"  {ymd}: already present, skipping.")
+            return True
+        print(f"  {ymd}: present without the ice / cloud / land field: downloading again "
+              f"(download_sst_surface: false keeps the old files).")
 
     doy  = d.strftime("%j")
     url  = f"{BASE_URL}/{d.year}/{doy}/{FILE_TMPL.format(ymd=ymd)}"
@@ -124,6 +141,23 @@ def _subset_to_domain(raw: Path, out: Path,
     sst_k = ds["sea_surface_temperature"].isel(time=0)
     lon   = ds["lon"].values
     lat   = ds["lat"].values
+    # Surface type from the GHRSST l2p_flags: the "ice" bit (CMC sea-ice
+    # analysis > 15 %) and the "land" bit; the rest is water, where missing
+    # SST is cloud (or other bad retrievals).
+    surf = None
+    if "l2p_flags" in ds:
+        fl = ds["l2p_flags"].isel(time=0).values.astype(np.int64) & 0xFFFF
+        a = ds["l2p_flags"].attrs
+        names = str(a.get("flag_meanings", "")).split()
+        masks = [int(m) & 0xFFFF for m in np.atleast_1d(a.get("flag_masks", []))]
+        bit = {n: 0 for n in ("ice", "land")}
+        for n, m in zip(names, masks):
+            if n in bit and not bit[n]:
+                bit[n] = m
+        bit = {"ice": bit["ice"] or 4, "land": bit["land"] or 2}
+        surf = np.zeros(fl.shape, dtype="int8")
+        surf[(fl & bit["ice"]) > 0] = 1
+        surf[(fl & bit["land"]) > 0] = 2
 
     # Latitude crop (simple value slice).
     lat_mask = (lat >= lat_min) & (lat <= lat_max)
@@ -138,11 +172,15 @@ def _subset_to_domain(raw: Path, out: Path,
         lon_mask = (lon_s >= lon_min) & (lon_s <= lon_max)
         lon_out  = lon_s[lon_mask]
         sst_out  = sst_s[np.ix_(lat_mask, lon_mask)]
+        if surf is not None:
+            surf = surf[:, order][np.ix_(lat_mask, lon_mask)]
     else:
         # Domain given in -180..180.
         lon_mask = (lon >= lon_min) & (lon <= lon_max)
         lon_out  = lon[lon_mask]
         sst_out  = sst_k.values[np.ix_(lat_mask, lon_mask)]
+        if surf is not None:
+            surf = surf[np.ix_(lat_mask, lon_mask)]
 
     lat_out = lat[lat_mask]
     sst_c   = sst_out.astype("float32") - 273.15   # Kelvin -> degC
@@ -156,9 +194,15 @@ def _subset_to_domain(raw: Path, out: Path,
     )
     out_ds["sst"].attrs.update(units="degC",
                                long_name="sea surface temperature")
+    if surf is not None:
+        out_ds["surface"] = (("time", "lat", "lon"), surf[np.newaxis, :, :])
+        out_ds["surface"].attrs.update(
+            long_name="surface type from l2p_flags", flag_values=np.array([0, 1, 2], "int8"),
+            flag_meanings="water ice land",
+            comment="water with no SST is cloud or a bad retrieval")
     out_ds["lon"].attrs.update(units="degrees_east",  standard_name="longitude")
     out_ds["lat"].attrs.update(units="degrees_north", standard_name="latitude")
-    out_ds.to_netcdf(str(out))
+    out_ds.to_netcdf(str(out), encoding={v: {"zlib": True, "complevel": 4} for v in out_ds.data_vars})
     out_ds.close()
 
 

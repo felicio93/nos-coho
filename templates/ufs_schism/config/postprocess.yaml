@@ -115,6 +115,10 @@ compare_sst_end:   null
 compare_sst_vmin: -2
 compare_sst_vmax: 12
 compare_sst_cmap: jet
+compare_sst_cloud_color: "0.6"       # satellite panel: water with no SST (cloud)
+compare_sst_ice_color: white         # sea ice (the product's l2p_flags ice bit)
+compare_sst_land_color: "#e9e3cf"    # land
+download_sst_surface: true           # keep the water / ice / land field (files without it are fetched again)
 compare_sst_fps:  4
 compare_sst_dpi:  150
 
@@ -192,6 +196,22 @@ station_skill_resample: "1h"
 #   station : each figure its own range
 station_skill_ylim: global
 
+# Skill maps (station_skill -> skill_map_<var>.jpg, wave_skill ->
+# wave_skill_map_<var>.jpg): R², RMSE and bias per station, side by side.
+# Colour limits per variable and metric; a variable or metric left out gets
+# R² 0..1, RMSE 0..98th percentile, bias symmetric (98th percentile of |bias|).
+station_skill_map_labels: true   # station ids on the skill maps
+station_skill_map_limits:
+  water_level:       {r2: [0, 1], rmse: [0, 0.5], bias: [-0.3, 0.3]}
+  water_temperature: {r2: [0, 1], rmse: [0, 3],   bias: [-3, 3]}
+  salinity:          {r2: [0, 1], rmse: [0, 3],   bias: [-3, 3]}
+  air_pressure:      {r2: [0, 1], rmse: [0, 3],   bias: [-3, 3]}
+  windx:             {r2: [0, 1], rmse: [0, 5],   bias: [-3, 3]}
+  windy:             {r2: [0, 1], rmse: [0, 5],   bias: [-3, 3]}
+  HS:                {r2: [0, 1], rmse: [0, 1],   bias: [-0.5, 0.5]}
+  TM01:              {r2: [0, 1], rmse: [0, 3],   bias: [-2, 2]}
+  DM:                {r2: [0, 1], rmse: [0, 90],  bias: [-45, 45]}
+
 # =============================================================================
 # Argo float collocation (download_argo + collocate_argo)
 # =============================================================================
@@ -215,10 +235,12 @@ collocate_argo_plot_location_s: 14
 # --- Plot 2: Skill histograms ---
 collocate_argo_plot_hist_bins: 40
 collocate_argo_plot_r2_xlim: [0, 1]
-collocate_argo_plot_temp_bias_xlim: null
-collocate_argo_plot_temp_rmse_xlim: null
-collocate_argo_plot_psal_bias_xlim: null
-collocate_argo_plot_psal_rmse_xlim: null
+collocate_argo_plot_temp_bias_xlim: [-2, 2]
+collocate_argo_plot_temp_rmse_xlim: [0, 2.5]
+collocate_argo_plot_psal_bias_xlim: [-5, 5]
+collocate_argo_plot_psal_rmse_xlim: [0, 4]
+collocate_argo_plot_temp_hist_ymax: 300    # profiles: y axis of the temperature histograms
+collocate_argo_plot_psal_hist_ymax: 1750   # profiles: y axis of the salinity histograms
 
 # --- Plot 3: Profile matrix ---
 collocate_argo_plot_temp_xlim: null
@@ -252,6 +274,9 @@ gliders_server: null            # null = https://gliders.ioos.us/erddap (U.S. IO
 gliders_start: null             # null = start_date
 gliders_end:   null             # null = end_date
 gliders_vars: [temperature, salinity]
+gliders_limits:                  # per variable: value (glider and model) and diff (model - glider); null = automatic
+  temperature: {value: null, diff: null}
+  salinity:    {value: null, diff: null}
 gliders_bin_m: 2.0              # depth bin of each dive / climb (m)
 gliders_prefer_delayed: true    # use a deployment's delayed-mode dataset when it exists
 gliders_qc_good: [1, 2]         # accepted <var>_qc flags (1 good, 2 probably good)
@@ -292,6 +317,9 @@ cold_pool_thresholds: [2, 1, 0, -1]   # °C; area colder than each
 cold_pool_isotherm: 2            # °C; thick black contour, split of the colour scale
 cold_pool_isotherm2: 0           # °C; thin dashed contour (null = none)
 cold_pool_levels: [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]   # colour band edges (°C)
+cold_pool_area_range: [0, 800]       # 10^3 km2: y axis of cold_pool_area.jpg
+cold_pool_diff_range: [-3, 3]        # °C: model - observed bottom temperature map
+cold_pool_scatter_range: null        # °C: survey scatter axes (null = data range)
 cold_pool_cmap_cold: Blues_r     # bands below cold_pool_isotherm
 cold_pool_cmap_warm: YlOrRd      # bands above
 cold_pool_match: snapshot        # snapshot (every cold_pool_every_hours) or daily_mean
@@ -379,6 +407,9 @@ tides_map_cmap: turbo
 tides_phase_interval: 30         # degrees between cotidal lines
 tides_map_vmax: null             # m; null = largest 99.9th-percentile amplitude of any constituent (up to tides_max_amplitude), rounded up to 0.5 m
 tides_max_amplitude: 10.0        # m; larger fitted amplitudes are failed fits: left out of the scale and blank on the maps
+tides_error_amp_range: [-0.2, 0.2]   # m: model - obs amplitude on tides_error_map_<C>.jpg
+tides_error_phase_range: [-60, 60]   # degrees: model - obs phase on the error maps
+tides_scatter_amp_max: null          # m: axes of tides_amplitude.jpg (null = largest amplitude + 8 %)
 tides_station_step: 1h           # station series sampled at every full step ...
 tides_station_tolerance: 10min   # ... from the nearest value within this
 tides_min_amplitude: 0.01        # m; phase statistics only where the observed amplitude reaches this
@@ -419,6 +450,10 @@ geostrophy_sections: null        # [{name: ..., points: [[lon, lat], [lon, lat],
 geostrophy_frame_every_days: 2
 geostrophy_vector_step: 4        # one arrow every N cells
 geostrophy_speed_max: null       # colour limit (m/s); null = 99th percentile of the mean
+geostrophy_diff_range: null       # m/s: mean speed difference map (null = 98th percentile of |difference|)
+geostrophy_eke_max: null          # m2/s2: EKE maps (null = 99th percentile of the altimetry EKE)
+geostrophy_eke_ratio_range: [-1, 1]   # log10(model EKE / altimetry EKE)
+geostrophy_rmsd_max: null         # m/s: RMS vector difference map (null = 98th percentile)
 geostrophy_label: null
 geostrophy_workers: 8
 geostrophy_dpi: 130
@@ -432,5 +467,6 @@ geostrophy_fps: 4
 # -----------------------------------------------------------------------------
 river_flow_cmap: RdYlBu_r            # blue (low) -> red (high), all maps
 river_flow_background_lim: [-200, 50] # elevation range of the grey background (m)
+river_flow_flow_range: null      # m3/s: log colour scale of the flow maps (null = smallest .. largest)
 river_flow_marker_size: 14
 river_flow_dpi: 200

@@ -130,6 +130,7 @@ VAR_META = {
         "mod_color_default": "royalblue",
         "xlim_key":       "collocate_argo_plot_temp_xlim",
         "bias_xlim_key":  "collocate_argo_plot_temp_bias_xlim",
+        "hist_ymax_key":  "collocate_argo_plot_temp_hist_ymax",
         "rmse_xlim_key":  "collocate_argo_plot_temp_rmse_xlim",
         "rmse_vmax_key":  "collocate_argo_plot_temp_rmse_vmax",
     },
@@ -142,6 +143,7 @@ VAR_META = {
         "mod_color_default": "teal",
         "xlim_key":       "collocate_argo_plot_psal_xlim",
         "bias_xlim_key":  "collocate_argo_plot_psal_bias_xlim",
+        "hist_ymax_key":  "collocate_argo_plot_psal_hist_ymax",
         "rmse_xlim_key":  "collocate_argo_plot_psal_rmse_xlim",
         "rmse_vmax_key":  "collocate_argo_plot_psal_rmse_vmax",
     },
@@ -389,6 +391,8 @@ def plot_argo_histograms(cfg, ds, var: str, out_dir: Path, max_depth: float, dpi
         ax.axvline(p90, color="#333333", linestyle=":", linewidth=1.5,
                    label=f"90th %: {p90:.2f}")
         ax.set_xlim(xlim)
+        if cfg.get(meta["hist_ymax_key"]):        # one count axis for all three panels
+            ax.set_ylim(0, float(cfg[meta["hist_ymax_key"]]))
         ax.set_xlabel(xlabel, fontsize=LABEL_FS, fontweight="bold")
         ax.set_ylabel("Number of Profiles", fontsize=LABEL_FS)
         ax.tick_params(labelsize=TICK_FS)

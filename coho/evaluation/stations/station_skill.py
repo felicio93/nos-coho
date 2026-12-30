@@ -828,6 +828,11 @@ def run_station_skill(cfg: dict, config_dir=None):
         df.to_csv(csv_path, index=False)
         print(f"\n  Wrote {len(rows)} skill row(s) "
               f"-> {csv_path}")
+        from coho.evaluation.stations.skill_maps import draw_skill_maps
+        try:
+            draw_skill_maps(cfg, df, out_dir, "skill_map")
+        except Exception as exc:                      # the metrics are written; maps are extra
+            print(f"  skill maps failed: {exc}")
     else:
         print("\n  No station/variable pairs produced "
               "metrics.")

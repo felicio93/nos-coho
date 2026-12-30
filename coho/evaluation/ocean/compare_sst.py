@@ -244,6 +244,29 @@ def _model_sst_for_day(cfg, d: date):
 # Satellite SST for one day
 # =============================================================================
 
+def draw_surface(ax, lon, lat, sst, surface, cfg, legend=True):
+    """Under the satellite SST: cloud (water with no SST) gray, ice white,
+    land beige (compare_sst_cloud_color / _ice_color / _land_color), from
+    the file's surface field (0 water, 1 ice, 2 land). No field: nothing."""
+    import numpy as np
+    from matplotlib.colors import ListedColormap
+    from matplotlib.patches import Patch
+    if surface is None:
+        return
+    colors = [str(cfg.get("compare_sst_cloud_color", "0.6")),
+              str(cfg.get("compare_sst_ice_color", "white")),
+              str(cfg.get("compare_sst_land_color", "#e9e3cf"))]
+    s = np.asarray(surface)
+    layer = np.where(s == 1, 1.0, np.where(s == 2, 2.0, np.where(np.isfinite(sst), np.nan, 0.0)))
+    ax.pcolormesh(lon, lat, np.ma.masked_invalid(layer), cmap=ListedColormap(colors),
+                  vmin=-0.5, vmax=2.5, shading="auto", rasterized=True, zorder=0.5)
+    if legend:
+        ax.legend(handles=[Patch(facecolor=colors[0], edgecolor="k", label="cloud / no SST"),
+                           Patch(facecolor=colors[1], edgecolor="k", label="sea ice"),
+                           Patch(facecolor=colors[2], edgecolor="k", label="land")],
+                  loc="lower left", fontsize=7, framealpha=0.85)
+
+
 def _sat_sst_for_day(cfg, d: date):
     import numpy as np
     import xarray as xr
@@ -257,11 +280,14 @@ def _sat_sst_for_day(cfg, d: date):
     lon = np.array(ds["lon"])
     lat = np.array(ds["lat"])
     sst = np.array(ds["sst"])
+    surf = np.array(ds["surface"]) if "surface" in ds else None
     ds.close()
     if sst.ndim == 3:
         sst = sst[0]
+    if surf is not None and surf.ndim == 3:
+        surf = surf[0]
     lon2d, lat2d = np.meshgrid(lon, lat)
-    return lon2d, lat2d, sst
+    return lon2d, lat2d, sst, surf
 
 
 # =============================================================================
@@ -366,7 +392,7 @@ def frame_for_day(cfg, d: date):
                 boundaries = None
             break
 
-    lon2d, lat2d, sat_sst = sat
+    lon2d, lat2d, sat_sst, sat_surface = sat
 
     vmin     = cfg.get("compare_sst_vmin", -2.0)
     vmax     = cfg.get("compare_sst_vmax", 12.0)
@@ -425,6 +451,7 @@ def frame_for_day(cfg, d: date):
     ax1.set_aspect("equal")
 
     # --- satellite panel ---
+    draw_surface(ax2, lon2d, lat2d, sat_sst, sat_surface, cfg)
     tp2 = ax2.pcolormesh(
         lon2d, lat2d, sat_sst, cmap=cmap,
         vmin=vmin, vmax=vmax, rasterized=True)

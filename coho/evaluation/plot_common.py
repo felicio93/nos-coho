@@ -33,6 +33,25 @@ def plot_padding(cfg: dict):
     return (float(pad[0]), float(pad[1]))
 
 
+def plot_range(cfg: dict, key: str, auto=None):
+    """(lo, hi) of a colour bar or axis from postprocess.yaml: key: [lo, hi]
+    (either end null = automatic), or one number v for a range symmetric
+    about 0 (-v, v). Missing or null: auto, a (lo, hi) pair or a function
+    returning one (called only when needed)."""
+    v = cfg.get(key)
+    if v is None:
+        return auto() if callable(auto) else auto
+    if isinstance(v, (int, float)):
+        return (-abs(float(v)), abs(float(v)))
+    lo, hi = (list(v) + [None, None])[:2]
+    if lo is None or hi is None:
+        a = auto() if callable(auto) else auto
+        a = a or (None, None)
+        lo = a[0] if lo is None else lo
+        hi = a[1] if hi is None else hi
+    return (None if lo is None else float(lo), None if hi is None else float(hi))
+
+
 def render_frame(triang, values, title, out_path, cbar_label,
                  cmap="jet", vmin=None, vmax=None,
                  depth=None, isobaths=(200, 2000),

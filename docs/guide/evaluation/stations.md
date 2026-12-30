@@ -23,6 +23,13 @@ default every figure of a variable has the same y-axis: the min/max of the
 observed and model values of all stations in the window (+5 %), so
 stations compare directly; the wind components share one range.
 `station_skill_ylim: station` gives each figure its own range.
+Skill maps: one figure per variable, R², RMSE and bias side by side at the
+station positions of `fix/station.in`, labelled with the ids
+(`skill_map_<variable>.jpg`; `wave_skill` draws `wave_skill_map_HS.jpg`,
+`_TM01`, `_DM`). Colour limits per variable and metric in
+`station_skill_map_limits`; anything not listed is automatic. `coho compare
+stationskill` puts the runs side by side: per variable, R², RMSE and bias against
+the station ids, one marker and colour per run (y ranges from the same setting).
 
 ## `download_coops_harcon` → `tidal_analysis`
 

@@ -108,6 +108,10 @@ def settings(cfg) -> dict:
         "frame_every_days": int(cfg.get("geostrophy_frame_every_days", 2)),
         "vector_step": int(cfg.get("geostrophy_vector_step", 4)),
         "speed_max": cfg.get("geostrophy_speed_max"),
+        "diff_range": cfg.get("geostrophy_diff_range"),     # m/s, mean speed difference
+        "eke_max": cfg.get("geostrophy_eke_max"),           # m2/s2
+        "eke_ratio_range": cfg.get("geostrophy_eke_ratio_range"),   # log10, default [-1, 1]
+        "rmsd_max": cfg.get("geostrophy_rmsd_max"),         # m/s
         "workers": int(cfg.get("geostrophy_workers", 8)),
         "dpi": int(cfg.get("geostrophy_dpi", 130)),
         "fps": int(cfg.get("geostrophy_fps", 4)),
@@ -562,9 +566,10 @@ def _map_panel(ax, lon, lat, u, v, smax, title, step, boundaries, cmap="viridis"
 
 
 def _maps(lon, lat, n):
-    """n map panels side by side (shared layout of coho's map figures)."""
+    """n map panels, one above the other (the layout of the SST and sea-ice
+    figures)."""
     from coho.core.plot_style import map_panels
-    return map_panels([lon[0], lon[-1], lat[0], lat[-1]], n)
+    return map_panels([lon[0], lon[-1], lat[0], lat[-1]], n, stacked=n > 1)
 
 
 def _save(fig, path, dpi, title=None):
@@ -653,9 +658,10 @@ def analyze(cfg):
           f"common days)")
     dsp = np.hypot(mum, mvm) - np.hypot(muo, mvo)
     lim = float(np.nanpercentile(np.abs(dsp), 98)) or 0.05
+    dlo, dhi = pc.plot_range({"r": st["diff_range"]}, "r", (-lim, lim))
     fig, axs = _maps(lon, lat, 1)
     _map_panel(axs[0], lon, lat, mum - muo, mvm - mvo, smax, f"{label} - altimetry", vs,
-               boundaries, cmap="RdBu_r", field=dsp, vlim=(-lim, lim),
+               boundaries, cmap="RdBu_r", field=dsp, vlim=(dlo, dhi),
                label="speed difference (m/s)")
     _save(fig, odir / "geostrophy_mean_difference.jpg", st["dpi"],
           "Mean geostrophic current: speed difference (colour), vector difference (arrows)")
@@ -664,7 +670,7 @@ def analyze(cfg):
         eko = 0.5 * tmean((uo - muo) ** 2 + (vo - mvo) ** 2)
         ekm = 0.5 * tmean((um - mum) ** 2 + (vm - mvm) ** 2)
         ratio = np.log10(ekm / eko)
-    emax = float(np.nanpercentile(eko, 99)) or 0.01
+    emax = st["eke_max"] or float(np.nanpercentile(eko, 99)) or 0.01
     fig, axs = _maps(lon, lat, 2)
     _map_panel(axs[0], lon, lat, None, None, emax, "altimetry", 1, boundaries, cmap="magma",
                field=eko, label="EKE (m²/s²)", letter="a")
@@ -673,7 +679,8 @@ def analyze(cfg):
     _save(fig, odir / "geostrophy_eke.jpg", st["dpi"], "Eddy kinetic energy of the geostrophic current")
     fig, axs = _maps(lon, lat, 1)
     _map_panel(axs[0], lon, lat, None, None, 1, f"log10({label} EKE / altimetry EKE)", 1,
-               boundaries, cmap="RdBu_r", field=ratio, vlim=(-1, 1), label="log10 ratio")
+               boundaries, cmap="RdBu_r", field=ratio,
+               vlim=pc.plot_range({"r": st["eke_ratio_range"]}, "r", (-1.0, 1.0)), label="log10 ratio")
     _save(fig, odir / "geostrophy_eke_ratio.jpg", st["dpi"], "Eddy kinetic energy: model / altimetry")
     # Seasons: one side-by-side figure per season
     months = pd.DatetimeIndex(days).month
@@ -704,7 +711,8 @@ def analyze(cfg):
     _save(fig, odir / "geostrophy_skill_maps.jpg", st["dpi"], f"{label} vs altimetry: daily skill")
     fig, axs = _maps(lon, lat, 1)
     _map_panel(axs[0], lon, lat, None, None, 1, "RMS vector difference", 1, boundaries,
-               cmap="magma", field=rmsd, vlim=(0, float(np.nanpercentile(rmsd, 98)) or 0.1),
+               cmap="magma", field=rmsd,
+               vlim=(0, st["rmsd_max"] or float(np.nanpercentile(rmsd, 98)) or 0.1),
                label="m/s")
     _save(fig, odir / "geostrophy_skill_rmsd.jpg", st["dpi"], f"{label} vs altimetry: daily RMS difference")
     # Daily skill

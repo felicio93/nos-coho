@@ -94,6 +94,10 @@ def settings(cfg) -> dict:
         "min_amp": float(cfg.get("tides_min_amplitude", 0.01)),
         "workers": int(cfg.get("tides_workers", 8)),
         "dpi": int(cfg.get("tides_dpi", 150)),
+        # plot limits ([lo, hi], null = automatic)
+        "err_amp_range": cfg.get("tides_error_amp_range"),      # m, error maps
+        "err_phase_range": cfg.get("tides_error_phase_range"),  # degrees, error maps
+        "scatter_amp_max": cfg.get("tides_scatter_amp_max"),    # m, scatter axes
     }
 
 
@@ -535,6 +539,8 @@ def _station_plots(df, st, odir, label, boundaries, extent):
     dm = df[df["constituent"].isin(main)]
     hi = float(np.nanmax(np.r_[dm["obs_amp"], dm["model_amp"], dm["noaa_amp"].dropna()])) * 1.08 \
         if len(dm) else 1.0
+    if st.get("scatter_amp_max"):
+        hi = float(st["scatter_amp_max"])
     for kind in ("amp", "phase"):
         fig, axs = plt.subplots(nrow, ncol, figsize=(4.4 * ncol, 4.2 * nrow),
                                 constrained_layout=True, squeeze=False)
@@ -587,13 +593,15 @@ def _station_plots(df, st, odir, label, boundaries, extent):
     for c in main[:4]:
         d = df[df["constituent"] == c]
         lim_a = max(0.02, float(np.nanpercentile(np.abs(d["amp_diff"]), 95)))
+        ra = pc.plot_range({"r": st.get("err_amp_range")}, "r", (-lim_a, lim_a))
+        rp = pc.plot_range({"r": st.get("err_phase_range")}, "r", (-60.0, 60.0))
         fig, axs = map_panels(extent, 2)
         for ax, col, cm, lim, lab, ttl, let in (
-                (axs[0], "amp_diff", "RdBu_r", lim_a, "model - obs (m)", f"{c} amplitude error", "a"),
-                (axs[1], "phase_diff", "PuOr_r", 60.0, "model - obs (°)", f"{c} phase error", "b")):
+                (axs[0], "amp_diff", "RdBu_r", ra, "model - obs (m)", f"{c} amplitude error", "a"),
+                (axs[1], "phase_diff", "PuOr_r", rp, "model - obs (°)", f"{c} phase error", "b")):
             _draw_boundaries(ax, boundaries)
             sc = ax.scatter(d["lon"] % 360 if extent[1] > 180 else d["lon"], d["lat"],
-                            c=d[col], cmap=cm, vmin=-lim, vmax=lim, s=40, edgecolors="k",
+                            c=d[col], cmap=cm, vmin=lim[0], vmax=lim[1], s=40, edgecolors="k",
                             linewidths=0.4, zorder=6)
             map_colorbar(fig, sc, ax, lab)
             map_title(ax, ttl, let)

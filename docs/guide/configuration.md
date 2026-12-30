@@ -138,3 +138,19 @@ often each source element was dry (from `dryFlagElement` in `out2d_*.nc`).
 next group; `false` cold-starts WW3 every group (DATM and mediator restarts
 are still chained). Configs copied from an older template that contain
 `chain_ww3_restart: false` keep cold-starting WW3.
+
+## Plot limits
+
+Colour bars and axis ranges of the evaluation figures are settings in
+`postprocess.yaml`, written `[lo, hi]` (either end `null` for automatic) or one
+number `v` for a range symmetric about zero. A missing or `null` setting is
+automatic (usually a high percentile of the data). The templates carry every
+one with a short comment, next to its step's other settings, for example
+`tides_error_amp_range`, `cold_pool_area_range`, `cold_pool_diff_range`,
+`collocate_argo_plot_*_xlim` / `_hist_ymax`, `compare_seaice_*_range`,
+`icesat2_*_range`, `geostrophy_*`, `gliders_limits`,
+`station_skill_map_limits`, and `vmin` / `vmax` per variable in
+`plot_outputs_vars`, `transects_vars` and `diag_run_vars`. The station
+time series keep one y range per variable across all stations
+(`station_skill_ylim: global`).
+

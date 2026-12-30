@@ -184,8 +184,9 @@ def _figure(cfg, tri, depth, extent, title, values, xs, ys, kind,
     ok = np.isfinite(v)
     if kind == "flow":
         pos = v[ok & (v > 0)]
-        vmin = float(np.min(pos)) if pos.size else 1e-3
-        vmax = float(np.max(pos)) if pos.size else 1.0
+        rng = cfg.get("river_flow_flow_range") or [None, None]      # m3/s, log scale
+        vmin = float(rng[0]) if rng[0] else (float(np.min(pos)) if pos.size else 1e-3)
+        vmax = float(rng[1]) if rng[1] else (float(np.max(pos)) if pos.size else 1.0)
         if vmax <= vmin:
             vmax = vmin * 10
         norm = LogNorm(vmin=vmin, vmax=vmax)

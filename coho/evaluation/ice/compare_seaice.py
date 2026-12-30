@@ -456,7 +456,7 @@ def _plot_pair(cfg, d, model_nodes, model_desc, obs, obs_file):
                             obs["conc"])
     edges = _edge_drawer(triang, model_nodes, lon_m, lat_m, ob)
 
-    vmin, vmax = 0.0, 1.0
+    vmin, vmax = pc.plot_range(cfg, "compare_seaice_conc_range", (0.0, 1.0))
     cmap     = cfg.get("compare_seaice_cmap", "Blues_r")
     dpi      = int(cfg.get("compare_seaice_dpi", 150))
     isobaths = cfg.get("isobaths", [200, 2000])
@@ -527,6 +527,7 @@ def _plot_diff(cfg, d, node_diff, st, model_nodes, obs):
         isobaths = [float(v) for v in isobaths]
     fdir = _out_dir(cfg) / "frames_diff"
     fdir.mkdir(parents=True, exist_ok=True)
+    dlo, dhi = pc.plot_range(cfg, "compare_seaice_diff_range", (-1.0, 1.0))
     title = (f"Ice concentration, model − NSIDC — {d:%Y-%m-%d}\n"
              f"bias {st['bias']:+.2f}  RMSE {st['rmse']:.2f}  IIEE "
              f"{st['iiee_km2']/1e3:.0f}k km²  (cells with ≥ 15 % ice)")
@@ -534,7 +535,7 @@ def _plot_diff(cfg, d, node_diff, st, model_nodes, obs):
         triang, node_diff, title=title,
         out_path=fdir / f"seaice_diff__{d:%Y%m%d}.jpg",
         cbar_label="Model − NSIDC (25 km cells)", cmap="RdBu_r",
-        vmin=-1.0, vmax=1.0, depth=depth, isobaths=isobaths,
+        vmin=dlo, vmax=dhi, depth=depth, isobaths=isobaths,
         dpi=int(cfg.get("plot_outputs_dpi", 150)), boundaries=boundaries,
         padding=pc.plot_padding(cfg),
         overlay=_edge_drawer(triang, model_nodes, lon_m, lat_m, ob))
@@ -583,14 +584,18 @@ def _plot_timeseries(cfg, stats, out):
     ax[0].plot(t, g("area_model_km2") / 1e3, "r:", label="ice area, model")
     ax[0].plot(t, g("area_obs_km2") / 1e3, "k:", label="ice area, NSIDC")
     ax[0].set_ylabel("10³ km²"); ax[0].legend(fontsize=8)
+    from coho.evaluation import plot_common as pc
+    ax[0].set_ylim(*pc.plot_range(cfg, "compare_seaice_area_range", (0, None)))
     ax[1].plot(t, g("iiee_km2") / 1e3, "k-", label="IIEE")
     ax[1].plot(t, g("over_km2") / 1e3, "r-", lw=0.8, label="model ice, NSIDC none")
     ax[1].plot(t, g("under_km2") / 1e3, "b-", lw=0.8, label="NSIDC ice, model none")
     ax[1].set_ylabel("10³ km²"); ax[1].legend(fontsize=8)
+    ax[1].set_ylim(*pc.plot_range(cfg, "compare_seaice_iiee_range", (0, None)))
     ax[2].plot(t, g("bias"), "k-", label="bias (model - NSIDC)")
     ax[2].plot(t, g("rmse"), "m-", label="RMSE")
     ax[2].axhline(0, color="0.6", lw=0.5)
     ax[2].set_ylabel("concentration"); ax[2].legend(fontsize=8)
+    ax[2].set_ylim(*pc.plot_range(cfg, "compare_seaice_skill_range", (None, None)))
     loc = mdates.AutoDateLocator()
     ax[2].xaxis.set_major_locator(loc)
     ax[2].xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))

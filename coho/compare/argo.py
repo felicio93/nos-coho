@@ -161,12 +161,16 @@ def run_argo(a):
             if allb.size else 1.0
         rl = float(np.ceil(np.nanpercentile(allr, 99) / 0.5) * 0.5) \
             if allr.size else 1.0
+        # the per-run Argo plot limits of the first run's postprocess.yaml
+        pp = _postprocess_yaml(root, pids[0])
+        r_b = tuple(pp.get(meta["bias_xlim_key"]) or (-max(bl, 0.1), max(bl, 0.1)))
+        r_r = tuple(pp.get(meta["rmse_xlim_key"]) or (0, max(rl, 0.1)))
+        r_2 = tuple(pp.get("collocate_argo_plot_r2_xlim") or (0, 1))
+        ymax = pp.get(meta.get("hist_ymax_key", ""))
         fig, axs = plt.subplots(1, 3, figsize=(16, 5), constrained_layout=True)
-        for j, (title, rng) in enumerate((("R$^2$ (Pearson)", (0, 1)),
-                                          (f"Mean Bias ({unit})",
-                                           (-max(bl, 0.1), max(bl, 0.1))),
-                                          (f"RMSE ({unit})",
-                                           (0, max(rl, 0.1))))):
+        for j, (title, rng) in enumerate((("R$^2$ (Pearson)", r_2),
+                                          (f"Mean Bias ({unit})", r_b),
+                                          (f"RMSE ({unit})", r_r))):
             ax = axs[j]
             for k, p_ in enumerate(per):
                 v = p_[j][np.isfinite(p_[j])]
@@ -177,6 +181,8 @@ def run_argo(a):
                         color=c, label=f"{labels[k]}  median {np.median(v):.2f}")
                 ax.axvline(np.median(v), color=c, ls="--", lw=1.4)
             ax.set_xlim(rng)
+            if ymax:
+                ax.set_ylim(0, float(ymax))
             ax.set_xlabel(title, fontweight="bold")
             ax.set_ylabel("Number of profiles")
             ax.grid(True, ls="--", alpha=0.5)

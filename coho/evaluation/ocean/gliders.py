@@ -34,6 +34,7 @@ from pathlib import Path
 
 from coho.core.compare import plot_lon, skill
 from coho.core.config import group_date_range, list_groups, load_config, model_dir
+from coho.evaluation import plot_common as pc
 
 VARIABLES = ("temperature", "salinity")
 OLD_IO_NAMES = {"temperature": "temp", "salinity": "salt"}
@@ -294,9 +295,13 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
         unit = UNITS[var]
         # -- scatter --------------------------------------------------------
         sk = skill(d["obs"].values, d["mod"].values)
-        lo, hi = np.nanpercentile(np.r_[d["obs"], d["mod"]], [0.5, 99.5])
-        pad = 0.05 * (hi - lo)
-        lo, hi = lo - pad, hi + pad
+        lim = (cfg.get("gliders_limits") or {}).get(var) or {}
+
+        def auto_range():
+            a, b = np.nanpercentile(np.r_[d["obs"], d["mod"]], [0.5, 99.5])
+            return a - 0.05 * (b - a), b + 0.05 * (b - a)
+
+        lo, hi = pc.plot_range({"r": lim.get("value")}, "r", auto_range)
         fig, ax = plt.subplots(figsize=(5.5, 5), constrained_layout=True)
         h = ax.hist2d(d["obs"], d["mod"], bins=100, range=[[lo, hi], [lo, hi]],
                       norm=LogNorm(), cmap="viridis", cmin=1)
@@ -343,8 +348,10 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
         # -- depth-time sections along each track, per month -------------------
         sdir = odir / "sections"
         sdir.mkdir(exist_ok=True)
-        vlo, vhi = np.nanpercentile(d["obs"], [1, 99])
+        vlo, vhi = pc.plot_range({"r": lim.get("value")}, "r",
+                                 lambda: tuple(np.nanpercentile(d["obs"], [1, 99])))
         dlim = float(np.nanpercentile(np.abs(d["mod"] - d["obs"]), 95))
+        dlo, dhi = pc.plot_range({"r": lim.get("diff")}, "r", (-dlim, dlim))
         for dep in deps:
             g = d[d["deployment"] == dep]
             for month, gm in g.groupby(g["time"].dt.strftime("%Y-%m")):
@@ -356,7 +363,7 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
                         (axs[0], gm["obs"], "glider", "viridis", vlo, vhi),
                         (axs[1], gm["mod"], label, "viridis", vlo, vhi),
                         (axs[2], gm["mod"] - gm["obs"], f"{label} - glider",
-                         "RdBu_r", -dlim, dlim)):
+                         "RdBu_r", dlo, dhi)):
                     sc = ax.scatter(gm["time"], gm["depth"], c=v, s=2, cmap=cmap,
                                     vmin=a, vmax=b, rasterized=True)
                     fig.colorbar(sc, ax=ax, label=unit, pad=0.01)

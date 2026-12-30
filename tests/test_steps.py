@@ -402,3 +402,66 @@ def test_station_maps(tmp_path):
     assert sm.KINDS["air_pressure"][2] == VAR_PLAN["AIR_PRESSURE"]["color"]
     assert sm.KINDS["wave_height"][2] == WAVE_VAR_PLAN["HS"][4]
     assert len({v[3] for v in sm.KINDS.values()}) == len(sm.KINDS)       # distinct markers
+
+
+def test_skill_maps(tmp_path):
+    from coho.evaluation.stations import skill_maps as km
+    c = syn.cfg(tmp_path, station_skill_map_limits={"water_level": {"rmse": [0, 0.5], "bias": [-0.3, 0.3]}})
+    fix = tmp_path / f"M{c['project_id']}" / "fix"
+    fix.mkdir(parents=True)
+    (fix / "station.in").write_text("1 1 1 1 1 1 1 1 1 !f\n4 !n\n"
+        "1 199.43 55.34 0 ![WL,T],9459450,CO-OPS,Sand Point\n"
+        "2 199.43 55.34 -1 ![T],9459450,CO-OPS,Sand Point\n"
+        "3 193.6 53.9 0 ![WL],9462620,CO-OPS,Unalaska\n"
+        "4 192.0 57.0 0 ![HS,TM01,DM],46035,NDBC,Central Bering\n")
+    df = pd.DataFrame({"station_id": ["9459450", "9459450", "9462620", "9459450"],
+                       "variable": ["water_level", "water_temperature", "water_level", "water_temperature"],
+                       "depth_m": [0.0, 0.0, 0.0, -1.0], "r2": [0.98, 0.9, 0.95, 0.7],
+                       "rmse": [0.09, 0.8, 0.12, 1.5], "bias": [0.0, -0.4, 0.05, -1.0],
+                       "start": "2024-10-01", "end": "2025-09-30"})
+    out = tmp_path / "skill"
+    out.mkdir()
+    made = km.draw_skill_maps(c, df, out, "skill_map")
+    assert made == ["skill_map_water_level.jpg", "skill_map_water_temperature.jpg"]
+    assert km._limits(c, "water_level", "bias", [1, 2]) == (-0.3, 0.3)
+    assert km._limits(c, "salinity", "r2", [0.5]) == (0.0, 1.0)
+    lo, hi = km._limits(c, "salinity", "bias", [-2.0, 1.0])
+    assert lo == -hi and hi > 1.9
+    w = pd.DataFrame({"station_id": ["46035"] * 3, "variable": ["HS", "TM01", "DM"],
+                      "r2": [0.9, 0.6, 0.5], "rmse": [0.4, 1.1, 30], "bias": [0.1, -0.5, 10]})
+    assert len(km.draw_skill_maps(c, w, out, "wave_skill_map")) == 3
+    assert km.draw_skill_maps(c, df.assign(station_id="000"), out) == []      # no position
+
+
+def test_sst_surface_field(tmp_path):
+    """The LEO SST cut keeps water / ice / land from l2p_flags (ice bit 4,
+    land bit 2), across the 180 meridian, and compare_sst reads it."""
+    import xarray as xr
+    from coho.evaluation.ocean.download_sst import _has_surface, _subset_to_domain
+    lon = np.arange(-179.5, 180, 1.0)
+    lat = np.arange(40.5, 80, 1.0)
+    sst = np.full((1, lat.size, lon.size), 275.0, "f4")
+    fl = np.zeros((1, lat.size, lon.size), "i2")
+    fl[0, lat > 65, :] = 4                       # ice north of 65N
+    fl[0, :, (lon > -160) & (lon < -150)] |= 2   # a band of land
+    sst[0, lat > 65, :] = np.nan
+    sst[0, (lat > 50) & (lat < 52), :] = np.nan  # cloud
+    raw = tmp_path / "raw.nc"
+    ds = xr.Dataset({"sea_surface_temperature": (("time", "lat", "lon"), sst),
+                     "l2p_flags": (("time", "lat", "lon"), fl)},
+                    coords={"time": [0], "lat": lat, "lon": lon})
+    ds["l2p_flags"].attrs = {"flag_meanings": "microwave land ice invalid_radiance",
+                             "flag_masks": np.array([1, 2, 4, 256], "i2")}
+    ds.to_netcdf(raw)
+    out = tmp_path / "leosst_20250215.nc"
+    _subset_to_domain(raw, out, 170.0, 210.0, 45.0, 75.0, "360")
+    assert _has_surface(out)
+    c = xr.open_dataset(out)
+    s, t = c["surface"].values[0], c["sst"].values[0]
+    la, lo = c["lat"].values, c["lon"].values
+    assert lo.min() >= 170 and lo.max() <= 210                       # across 180
+    band = (lo > 200) & (lo < 210)                                     # land band (wins over ice)
+    assert (s[la > 65][:, ~band] == 1).all() and (s[:, band] == 2).all()
+    water = s == 0
+    assert np.isnan(t[water & ((la > 50) & (la < 52))[:, None]]).all()   # cloud: water, no SST
+    assert np.isfinite(t[water & (la < 50)[:, None]]).all()

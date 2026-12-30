@@ -47,6 +47,19 @@ def _sst_read(f, order):
     return sst
 
 
+def _surface_read(f, order):
+    """The file's surface field (0 water, 1 ice, 2 land), or None."""
+    import numpy as np
+    import netCDF4
+    with netCDF4.Dataset(str(f)) as ds:
+        if "surface" not in ds.variables:
+            return None
+        s = np.asarray(ds["surface"][:])
+    if s.ndim == 3:
+        s = s[0]
+    return s[:, order]
+
+
 def _sst_pixel_map(x, y, lon, lat, max_km):
     """Flat satellite pixel indices inside the mesh (nearest node closer
     than max_km) and that node."""
@@ -119,11 +132,12 @@ def _sst_day(task, labels, a):
                      "r": r_})
         diffs.append(dif)
     if frame and not Path(frame).exists():
-        _sst_frame(day, sat, models, diffs, rows, labels, a, frame)
+        _sst_frame(day, sat, models, diffs, rows, labels, a, frame,
+                   surf=_surface_read(sat_f, S["order"]))
     return day, rows, diffs
 
 
-def _sst_frame(day, sat, models, diffs, rows, labels, a, out_jpg):
+def _sst_frame(day, sat, models, diffs, rows, labels, a, out_jpg, surf=None):
     import numpy as np
     import matplotlib
     matplotlib.use("Agg")
@@ -138,6 +152,10 @@ def _sst_frame(day, sat, models, diffs, rows, labels, a, out_jpg):
                              constrained_layout=True, squeeze=False)
     lon, lat = S["lon"], S["lat"]
     jx, iy = S["crop"]
+    if surf is not None:              # cloud gray, ice white, land beige (as compare_sst)
+        from coho.evaluation.ocean.compare_sst import draw_surface
+        draw_surface(axes[0, 0], lon[jx], lat[iy], sat[np.ix_(iy, jx)], surf[np.ix_(iy, jx)],
+                     S.get("cfg", {}))
     pc_sst = axes[0, 0].pcolormesh(lon[jx], lat[iy], sat[np.ix_(iy, jx)],
                                    cmap=a.cmap, vmin=a.vmin, vmax=a.vmax,
                                    shading="auto", rasterized=True)

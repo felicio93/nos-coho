@@ -129,3 +129,13 @@ def test_break_gaps():
     assert t3.size == 3
     x2, w2 = break_gaps(np.array([0.0, 1, 2, 10, 11]), v)
     assert np.isnan(w2[3]) and x2[3] == 6.0
+
+
+def test_plot_range():
+    from coho.evaluation.plot_common import plot_range
+    assert plot_range({}, "k", (0, 1)) == (0, 1)
+    assert plot_range({}, "k", lambda: (2, 3)) == (2, 3)
+    assert plot_range({"k": [-3, 3]}, "k", (0, 1)) == (-3.0, 3.0)
+    assert plot_range({"k": 0.5}, "k") == (-0.5, 0.5)
+    assert plot_range({"k": [0, None]}, "k", (5, 9)) == (0.0, 9)
+    assert plot_range({"k": None}, "k", (1, 2)) == (1, 2)

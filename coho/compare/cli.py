@@ -83,6 +83,10 @@ old I/O schout of UFS runs) on the same area, e.g. the 2D Norton Sound runs M31-
                 first --skip-days left out as spin-up); one line per run of
                 the median and 90th percentile per distance bin, maps of the
                 surface RMS near the open boundary, and boundary_w.csv.
+    stationskill  the station skill of the runs (each run's station_skill and
+                wave_skill tables): one figure per variable with R², RMSE and
+                bias against the station ids, one marker and colour per run;
+                station_skill_all.csv and a per-run summary.
     argo        the Argo profile matrix and skill histograms of plot_argo with
                 one colour per run, on the profiles all runs collocated
                 (P{id}/P{id}_collocate_argo/collocated_{var}[_clean].nc).
@@ -122,7 +126,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("maps", "timeseries", "sst", "waves", "altimetry", "seaice",
                  "icesat2", "gliders", "coldpool", "tides", "geostrophy", "fixmaps", "argo",
-                 "boundary"):
+                 "boundary", "stationskill"):
         p = sub.add_parser(name)
         p.add_argument("--root", required=True,
                        help="folder holding the M{id} projects")
@@ -235,6 +239,8 @@ def main(argv=None):
                      help="constituents in the error bar charts (largest first)")
     tdc.add_argument("--frame-height", type=int, default=700)
     tdc.add_argument("--dpi", type=int, default=150)
+    ss = sub.choices["stationskill"]
+    ss.add_argument("--dpi", type=int, default=150)
     cpo = sub.choices["coldpool"]
     cpo.add_argument("--frame-height", type=int, default=700,
                      help="height of each run's summer-mean panel (px)")

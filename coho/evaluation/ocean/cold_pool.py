@@ -116,6 +116,10 @@ def settings(cfg: dict) -> dict:
         "obs_max_gap_hours": float(cfg.get("cold_pool_obs_max_gap_hours", 48.0)),
         "workers": int(cfg.get("cold_pool_workers", 8)),
         "dpi": int(cfg.get("cold_pool_dpi", 150)),
+        # plot limits ([lo, hi], null = automatic)
+        "area_range": cfg.get("cold_pool_area_range"),        # 10^3 km2
+        "diff_range": cfg.get("cold_pool_diff_range"),        # model - observed, °C
+        "scatter_range": cfg.get("cold_pool_scatter_range"),  # °C, both axes
         "fps": int(cfg.get("cold_pool_fps", 4)),
     }
     if st["match"] not in ("snapshot", "daily_mean"):
@@ -472,6 +476,8 @@ def _plot_area(df, st, out_jpg, label):
     ax.xaxis.set_major_locator(loc)
     ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
     ax.set_ylabel("area (10³ km²)")
+    lo, hi = pc.plot_range({"r": st.get("area_range")}, "r", (0, None))
+    ax.set_ylim(lo, hi)
     ax.set_title(f"{label}: area of bottom water colder than each threshold "
                  f"(shelf {st['depth_min']:g}-{st['depth_max']:g} m)", fontweight="bold")
     ax.grid(alpha=0.3)
@@ -522,8 +528,9 @@ def _survey_plots(col, st, odir, label):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     ok = col[np.isfinite(col["model_temperature"])]
-    lo = float(np.floor(min(ok["temperature"].min(), ok["model_temperature"].min())))
-    hi = float(np.ceil(max(ok["temperature"].max(), ok["model_temperature"].max())))
+    lo, hi = pc.plot_range({"r": st.get("scatter_range")}, "r", lambda: (
+        float(np.floor(min(ok["temperature"].min(), ok["model_temperature"].min()))),
+        float(np.ceil(max(ok["temperature"].max(), ok["model_temperature"].max())))))
     fig, ax = plt.subplots(figsize=(5.8, 5.4), constrained_layout=True)
     groups = sorted(ok["group"].unique())
     for i, grp in enumerate(groups):
@@ -552,7 +559,9 @@ def _survey_plots(col, st, odir, label):
 
     g = _G
     from coho.core.plot_style import _draw_boundaries
-    lim = max(1.0, float(np.nanpercentile(np.abs(ok["difference"]), 95)))
+    dlo, dhi = pc.plot_range({"r": st.get("diff_range")}, "r", lambda: (
+        -max(1.0, float(np.nanpercentile(np.abs(ok["difference"]), 95))),
+        max(1.0, float(np.nanpercentile(np.abs(ok["difference"]), 95)))))
     from matplotlib.colors import ListedColormap
     ext = g["extent"]
     ratio = (ext[3] - ext[2]) / max(ext[1] - ext[0], 1e-6)
@@ -564,7 +573,7 @@ def _survey_plots(col, st, odir, label):
                  rasterized=True)
     _draw_boundaries(ax, g["boundaries"])
     sc = ax.scatter(ok["lon"], ok["lat"], c=ok["difference"], cmap="RdBu_r",
-                    vmin=-lim, vmax=lim, s=22, edgecolors="k", linewidths=0.3, zorder=6)
+                    vmin=dlo, vmax=dhi, s=22, edgecolors="k", linewidths=0.3, zorder=6)
     fig.colorbar(sc, ax=ax, shrink=0.85).set_label("model - observed (°C)", fontsize=9)
     ax.set_xlim(ext[0], ext[1])
     ax.set_ylim(ext[2], ext[3])

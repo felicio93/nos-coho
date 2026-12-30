@@ -471,14 +471,15 @@ def _make_scatter(obs: np.ndarray,
               f"skipping.")
         return
 
+    # axis: altimetry_scatter_vmax_hs, else the largest observed Hs + 5 %
     vmax_hs = cfg.get(
         "altimetry_scatter_vmax_hs")
     if vmax_hs is not None:
         ax_max = float(vmax_hs)
     else:
-        ax_max = _pct_vmax(
-            np.concatenate([obs, mod]),
-            pct=98, round_to=0.5)
+        fo = np.asarray(obs, dtype=float)
+        fo = fo[np.isfinite(fo)]
+        ax_max = float(fo.max()) * 1.05 if fo.size else 1.0
     ax_max = max(ax_max, 0.5)
 
     x_line = np.array([0, ax_max])
@@ -662,7 +663,7 @@ def plot_scatter_depth(cfg: dict, ds,
     depth = np.array(
         ds["model_dpt"])[mask].mean(axis=1)
 
-    vmax = _pct_vmax(depth, 98, 100.0)
+    vmax = cfg.get("altimetry_scatter_depth_vmax") or _pct_vmax(depth, 98, 100.0)
 
     _make_scatter(
         obs, mod,
@@ -695,7 +696,7 @@ def plot_scatter_coast_dist(cfg: dict, ds,
         ds["obs_distance_to_coast"])[mask]
     coast_km = coast_m / 1000.0
 
-    vmax = _pct_vmax(coast_km, 98, 50.0)
+    vmax = cfg.get("altimetry_scatter_coast_dist_vmax") or _pct_vmax(coast_km, 98, 50.0)
 
     _make_scatter(
         obs, mod,
