@@ -15,7 +15,14 @@ it are downloaded again unless `download_sst_surface: false`.
 ## `download_argo` → `collocate_argo` → `plot_argo`
 
 OCSTrack 3-D
-collocation of T/S profiles.
+collocation of T/S profiles. `plot_argo` draws the location map, skill
+histograms, profile matrix and skill maps, and per float: `tracks/<float>.jpg`
+(its profiles on the whole domain, coloured by time) and
+`sections/<float>_<var>.jpg` (that map, then depth-time sections of Argo,
+model and model - Argo). The float number comes from the raw GDAC daily files
+`download_argo` keeps (`obs/argo/<region>/raw/`); without them the per-float
+figures are skipped. Profiles inside the domain box but outside the mesh are
+left out.
 
 ## `download_gliders` → `collocate_gliders`
 
@@ -30,8 +37,11 @@ every bin is compared with the model at that time, position and depth
 (OCSTrack 3D point collocation; new I/O stacks or old I/O schout). One
 SLURM task per run group, then the merge: `collocated_<var>.nc`,
 `gliders_skill.csv` (per variable, deployment and `gliders_depth_bands`),
-track map, scatter, error by depth and depth-time sections along each
-track (`sections/`) in `P{ID}/P{ID}_collocate_gliders/`. Data in
+track map of all gliders (no legend), one map per glider coloured by time
+(`tracks/`), scatter, error by depth and monthly depth-time sections along
+each track with the month's track map on top (`sections/`) in
+`P{ID}/P{ID}_collocate_gliders/`. Points inside the domain box but outside
+the mesh (over land or beyond the coast) are left out at the merge. Data in
 `gliders_obs_dir` (default `M{ID}/obs/gliders`; several runs can share
 one folder). `utils/compare_runs.py gliders` compares runs on their
 common points.

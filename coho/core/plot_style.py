@@ -161,14 +161,17 @@ def make_frame(lon2d, lat2d, values, title, date_str, cmap, vmin, vmax,
     plt.close(fig)
 
 
-def map_panels(extent, n=2, panel_h=5.0, stacked=False):
+def map_panels(extent, n=2, panel_h=5.0, stacked=None):
     """Figure of n lon/lat map panels side by side (stacked=True: one above
-    the other, like the SST and sea-ice frames), in the layout of the Argo
+    the other, like the SST and sea-ice frames; the default stacks two
+    panels, so no figure is two columns in one row), in the layout of the Argo
     skill maps: figure size from the map aspect, constrained layout, equal
     axes. extent = [lon_min, lon_max, lat_min, lat_max]. Returns (fig, axes);
     give every panel its colorbar with map_colorbar."""
     lon_min, lon_max, lat_min, lat_max = [float(v) for v in extent]
     fw, fh = _aspect_figsize(lon_min, lon_max, lat_min, lat_max, panel_h=panel_h)
+    if stacked is None:
+        stacked = n == 2
     if stacked:
         fig, axs = plt.subplots(n, 1, figsize=(fw + 0.5, fh * n + 0.4), constrained_layout=True,
                                 squeeze=False)

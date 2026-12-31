@@ -112,7 +112,7 @@ Bering runs on Hercules. Study note:
   default) written to `fix/cice/`: `grid_cice.nc` (radians, cm, as the Bering
   `grid_reg_BER.nc`), `kmt_cice.nc` (ocean where at least half the cell is
   inside the SCHISM mesh), `bathy_cice.nc`, the ESMF mesh `mesh_cice.nc`
-  (elementMask = kmt) and `cice_grid.png`.
+  (elementMask = kmt) and `cice_grid.jpg`.
 - **ice_in** (`gen_ice_in`): `fix/ice_in` per group (dates, initial/continue,
   `nprocs` from `ice_petlist_bounds`, grid size, history, restoring).
   Physics from the Bering runs: 5 categories, 7 layers, mushy, EVP, seabed

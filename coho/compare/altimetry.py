@@ -128,7 +128,7 @@ def run_altimetry(a):
     edges = np.arange(0, np.ceil(vmax) + 0.5, 0.5)
     mid = 0.5 * (edges[1:] + edges[:-1])
     cat = pd.cut(common["obs"], edges)
-    fig, axs = plt.subplots(1, 2, figsize=(14, 4.6), constrained_layout=True)
+    fig, axs = plt.subplots(2, 1, figsize=(10, 8), sharex=True, constrained_layout=True)
     for r, lab in enumerate(labels):
         d = (common[f"mod{r}"] - common["obs"]).groupby(cat, observed=False)
         cnt = d.count().values

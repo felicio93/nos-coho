@@ -49,3 +49,41 @@ def in_box(lon, lat, lon_range, lat_range, xref=None):
     lo, hi = (float(v) for v in like(lon_range, lon if xref is None else xref))
     inlon = (lon >= lo) & (lon <= hi) if lo <= hi else (lon >= lo) | (lon <= hi)
     return inlon & (lat >= min(lat_range)) & (lat <= max(lat_range))
+
+
+def mesh_triangles(i34, conn):
+    """Triangles (n, 3), 0-based, of a mesh given as hgrid element types and
+    1-based connectivity (quads split in two)."""
+    conn = np.asarray(conn, dtype=np.int64) - 1
+    i34 = np.asarray(i34)
+    tri = conn[:, :3]
+    quad = conn[i34 == 4]
+    return np.vstack([tri, quad[:, [0, 2, 3]]]) if len(quad) else tri
+
+
+def inside_mesh(lon, lat, x, y, tris, radius_deg: float = 1.0):
+    """Points (lon, lat; either convention) that fall inside a triangle of the
+    mesh (node x, y; tris 0-based). A box around the mesh is not enough for
+    an irregular domain: points over land or outside the coast are left out.
+    Only the triangles with a node within radius_deg of a point are
+    searched, so memory follows the points, not the mesh."""
+    import matplotlib.tri as mtri
+    from scipy.spatial import cKDTree
+    px = like(lon, x)
+    py = np.asarray(lat, dtype=float)
+    out = np.zeros(px.size, dtype=bool)
+    ok = np.isfinite(px) & np.isfinite(py)
+    if not ok.any():
+        return out
+    pts = np.unique(np.round(np.c_[px[ok], py[ok]], 4), axis=0)
+    dn, _ = cKDTree(pts).query(np.c_[x, y], distance_upper_bound=radius_deg)
+    near = np.isfinite(dn)
+    sel = tris[near[tris].any(axis=1)]
+    if not len(sel):
+        return out
+    used = np.unique(sel)
+    pos = np.full(len(x), -1, dtype=np.int64)
+    pos[used] = np.arange(used.size)
+    tri = mtri.Triangulation(np.asarray(x)[used], np.asarray(y)[used], pos[sel])
+    out[ok] = tri.get_trifinder()(px[ok], py[ok]) >= 0
+    return out

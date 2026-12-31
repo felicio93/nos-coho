@@ -22,9 +22,13 @@ new I/O temperature_/salinity_/zCoordinates_ stacks or old I/O schout).
       Output in P{ID}/P{ID}_collocate_gliders/:
         groups/collocated_<var>_<group>.nc, collocated_<var>.nc,
         gliders_skill.csv (per variable, deployment and depth band),
-        gliders_map.jpg, gliders_scatter_<var>.jpg, gliders_by_depth_<var>.jpg,
-        sections/<deployment>_<YYYY-MM>_<var>.jpg (depth-time sections along
-        the track: glider, model, model - glider), collocate_gliders.done
+        gliders_map.jpg (all tracks), tracks/<deployment>.jpg (one map per
+        glider, coloured by time), gliders_scatter_<var>.jpg,
+        gliders_by_depth_<var>.jpg, sections/<deployment>_<YYYY-MM>_<var>.jpg
+        (map of the month's track, then depth-time sections along it:
+        glider, model, model - glider), collocate_gliders.done.
+      Points outside the mesh (inside its lon/lat box but over land or beyond
+      the coast) are left out at the merge.
 """
 
 import argparse
@@ -260,7 +264,8 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.colors import LogNorm
-    from coho.core.plot_style import PADDING_LAT, PADDING_LON, _draw_boundaries
+    from coho.core.plot_style import (PADDING_LAT, PADDING_LON, _aspect_figsize,
+                                      _draw_boundaries)
 
     dpi = int(cfg.get("gliders_dpi", 150))
     any_df = next(iter(frames.values()))
@@ -269,23 +274,44 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
 
     # -- map of the tracks --------------------------------------------------
     bnd = _boundaries(cfg)
-    fig, ax = plt.subplots(figsize=(8, 6), constrained_layout=True)
+    t0, t1 = window(cfg)
+    if bnd is not None and "mesh_extent" in bnd:
+        x0, x1, y0, y1 = bnd["mesh_extent"]
+        fw, fh = _aspect_figsize(x0 - PADDING_LON, x1 + PADDING_LON,
+                                 y0 - PADDING_LAT, y1 + PADDING_LAT)
+    else:
+        fw, fh = 10.0, 6.0
+    # all tracks, one colour per deployment, no legend (names are in the
+    # per-glider maps and sections)
+    fig, ax = plt.subplots(figsize=(fw, fh), constrained_layout=True)
     _draw_boundaries(ax, bnd)
     for i, dep in enumerate(deps):
         d = any_df[any_df["deployment"] == dep]
         ax.plot(plot_lon(cfg, d["lon"].values), d["lat"].values, ".", ms=1.5,
-                color=colors[i % 10], label=f"{dep} ({d['time'].min():%Y-%m-%d}"
-                f" to {d['time'].max():%Y-%m-%d})")
+                color=colors[i % 10])
     if bnd is not None and "mesh_extent" in bnd:
-        x0, x1, y0, y1 = bnd["mesh_extent"]
         ax.set_xlim(x0 - PADDING_LON, x1 + PADDING_LON)
         ax.set_ylim(y0 - PADDING_LAT, y1 + PADDING_LAT)
-    ax.set_xlabel("Longitude")
-    ax.set_ylabel("Latitude")
-    ax.set_title("Glider tracks", fontweight="bold")
-    ax.legend(fontsize=7, markerscale=6, loc="best")
+    ax.set_aspect("equal")
+    ax.set_xlabel("Longitude (°E)")
+    ax.set_ylabel("Latitude (°N)")
+    ax.set_title(f"Glider tracks ({len(deps)} deployments)", fontweight="bold")
     fig.savefig(odir / "gliders_map.jpg", dpi=dpi)
     plt.close(fig)
+
+    # one map per glider, coloured by time
+    tdir = odir / "tracks"
+    tdir.mkdir(exist_ok=True)
+    for dep in deps:
+        d = any_df[any_df["deployment"] == dep]
+        fig, ax = plt.subplots(figsize=(fw + 1.2, fh), constrained_layout=True)
+        sc = pc.track_map(ax, cfg, bnd, d["lon"].values, d["lat"].values,
+                          d["time"].values, t0, t1, s=4,
+                          title=f"{dep}: {d['time'].min():%Y-%m-%d} to "
+                                f"{d['time'].max():%Y-%m-%d}")
+        pc.time_colorbar(fig, sc, ax)
+        fig.savefig(tdir / f"{dep}.jpg", dpi=dpi)
+        plt.close(fig)
 
     for var, df in frames.items():
         ok = np.isfinite(df["obs"]) & np.isfinite(df["mod"])
@@ -319,8 +345,7 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
 
         # -- bias and RMSE by depth, per deployment ---------------------------
         dz = float(cfg.get("gliders_profile_dz", 10.0))
-        fig, axs = plt.subplots(1, 2, figsize=(10, 6), sharey=True,
-                                constrained_layout=True)
+        fig, axs = plt.subplots(2, 1, figsize=(7, 11), constrained_layout=True)
         for i, dep in enumerate(deps):
             g = d[d["deployment"] == dep]
             if g.empty:
@@ -335,8 +360,9 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
         axs[0].axvline(0, color="k", lw=0.6)
         axs[0].set_xlabel(f"bias, model - glider ({unit})")
         axs[1].set_xlabel(f"RMSE ({unit})")
-        axs[0].set_ylabel("depth (m)")
-        axs[0].invert_yaxis()
+        for ax in axs:
+            ax.set_ylabel("depth (m)")
+            ax.invert_yaxis()
         for ax in axs:
             ax.grid(alpha=0.3)
         axs[1].legend(fontsize=7)
@@ -357,8 +383,11 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
             for month, gm in g.groupby(g["time"].dt.strftime("%Y-%m")):
                 if len(gm) < 20:
                     continue
-                fig, axs = plt.subplots(3, 1, figsize=(12, 9), sharex=True,
-                                        constrained_layout=True)
+                fig, axm, axs = pc.section_figure(bnd)
+                sc = pc.track_map(axm, cfg, bnd, gm["lon"].values, gm["lat"].values,
+                                  gm["time"].values, gm["time"].min(),
+                                  gm["time"].max(), s=4, title=f"{dep} track, {month}")
+                pc.time_colorbar(fig, sc, axm, fmt="%m-%d")
                 for ax, v, title, cmap, a, b in (
                         (axs[0], gm["obs"], "glider", "viridis", vlo, vhi),
                         (axs[1], gm["mod"], label, "viridis", vlo, vhi),
@@ -380,6 +409,7 @@ def make_plots(cfg: dict, frames: dict, odir: Path, label: str):
 
 
 def run_merge(cfg: dict):
+    import numpy as np
     import xarray as xr
     odir = out_dir(cfg)
     gdir = odir / "groups"
@@ -394,6 +424,17 @@ def run_merge(cfg: dict):
             with xr.open_dataset(f) as ds:
                 parts.append(ds.load())
         ds = xr.concat(parts, dim="time", combine_attrs="drop_conflicts").sortby("time")
+        # the domain box holds points over land or beyond the coast of an
+        # irregular mesh: keep only the points inside a mesh triangle
+        inside = pc.inside_domain(cfg, ds["lon"].values, ds["lat"].values)
+        if (~inside).any():
+            out = ds.isel(time=~inside)
+            deps_out = (sorted(set(np.asarray(out["obs_deployment"].values).astype(str)))
+                        if "obs_deployment" in out else [])
+            print(f"  [gliders] {int((~inside).sum())} {var} point(s) outside the "
+                  f"mesh left out" + (f" (deployments: {', '.join(deps_out)})"
+                                      if deps_out else ""))
+            ds = ds.isel(time=inside)
         ds.to_netcdf(odir / f"collocated_{var}.nc")
         frames[var] = _frame(ds, var)
         print(f"  merged {len(files)} group file(s): {ds.sizes['time']} {var} "

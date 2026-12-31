@@ -108,8 +108,7 @@ def run_gliders(a):
 
         dz = a.profile_dz
         zb = (np.floor(common["depth"] / dz) + 0.5) * dz
-        fig, axs = plt.subplots(1, 2, figsize=(10, 6), sharey=True,
-                                constrained_layout=True)
+        fig, axs = plt.subplots(2, 1, figsize=(7, 11), constrained_layout=True)
         for r, lab in enumerate(labels):
             e = (common[f"mod{r}"] - common["obs"]).groupby(zb)
             cnt = e.count()
@@ -120,8 +119,9 @@ def run_gliders(a):
         axs[0].axvline(0, color="k", lw=0.6)
         axs[0].set_xlabel(f"bias, model - glider ({var})")
         axs[1].set_xlabel(f"RMSE ({var})")
-        axs[0].set_ylabel("depth (m)")
-        axs[0].invert_yaxis()
+        for ax in axs:
+            ax.set_ylabel("depth (m)")
+            ax.invert_yaxis()
         for ax in axs:
             ax.grid(alpha=0.3)
             ax.legend(fontsize=8)

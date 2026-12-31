@@ -143,7 +143,7 @@ def run_boundary(a):
         print(f"  {r['label']:<14}{ns:10.2e}{fs:10.2e}{ns / fs:10.1f}"
               f"{nm:10.2e}{fm:10.2e}{nm / fm:10.1f}")
 
-    fig, ax = plt.subplots(1, 2, figsize=(14, 5), sharex=True)
+    fig, ax = plt.subplots(2, 1, figsize=(10, 9), sharex=True)
     for r, p in zip(res, prof):
         for A, km, k90, ttl in ((ax[0], "sm", "s90", "surface w"),
                                 (ax[1], "mm", "m90", "largest |w| in column")):
@@ -158,7 +158,7 @@ def run_boundary(a):
         A.grid(alpha=0.3, which="both")
         A.legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(out / "boundary_w_profile.png", dpi=a.dpi)
+    fig.savefig(out / "boundary_w_profile.jpg", dpi=a.dpi)
     plt.close(fig)
 
     # maps of the surface RMS within max_km of the open boundary
@@ -185,7 +185,7 @@ def run_boundary(a):
         A.set_ylabel("lat")
     fig.colorbar(pcm, ax=ax, shrink=0.8,
                  label="RMS of surface w over time (m/s)")
-    fig.savefig(out / "boundary_w_maps.png", dpi=a.dpi, bbox_inches="tight")
+    fig.savefig(out / "boundary_w_maps.jpg", dpi=a.dpi, bbox_inches="tight")
     plt.close(fig)
-    print(f"\n  wrote {out}/boundary_w_profile.png, boundary_w_maps.png, "
+    print(f"\n  wrote {out}/boundary_w_profile.jpg, boundary_w_maps.jpg, "
           f"boundary_w.csv")

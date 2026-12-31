@@ -950,7 +950,7 @@ coho --run --phase postprocess --only download_seaice --config $CFG   # DTN
 coho --run --phase postprocess --only compare_seaice  --config $CFG   # login node
 ls $SWF_PROJ/M01/P01/P01_compare_seaice/
 # compare_seaice.gif (model and NSIDC), compare_seaice_diff.gif (model - NSIDC),
-# compare_seaice_stats.csv, compare_seaice_timeseries.png, frames/, stats/
+# compare_seaice_stats.csv, compare_seaice_timeseries.jpg, frames/, stats/
 ```
 
 `compare_seaice_start` / `compare_seaice_end` limit the days (e.g. to the part
@@ -1191,7 +1191,7 @@ MICE study note), so a HYCOM start currently behaves like an ice-free one.
 
 On a mesh that includes land or intertidal flats, `gen_ice_mask` is required:
 without it MICE grows fresh ice from the 0 psu salinity of dry nodes and
-Icepack aborts (`step_therm1`). Check `fix/ice_mask.png`; `mirror.out` of a
+Icepack aborts (`step_therm1`). Check `fix/ice_mask.jpg`; `mirror.out` of a
 run reports `ice_init: ice_mask.gr3 read; nodes without ice: N`. The ice step
 is 300 s (`nstep_ice = 5` at `dt = 60`), the same as CICE in section 17.
 
@@ -1222,7 +1222,7 @@ grep -E "^(APP|UFS_ATMOS|UFS_CICE|CICE_IO):" $D/CMakeCache.txt     # CSTLSC, ON,
 strings $D/SCHISM-interface/CMakeFiles/schism.dir/SCHISM-ESMF/src/schism/schism_nuopc_cap.F90.o | grep -c Fioi_meltw   # > 0
 ```
 
-and after `gen_cice_grid`: `M61/fix/cice/cice_grid.png` (land mask and depth on
+and after `gen_cice_grid`: `M61/fix/cice/cice_grid.jpg` (land mask and depth on
 the CICE grid). The job layout (`*_petlist_bounds` in `ufs_schism_cice.yaml`)
 must match `fix/run_test` (`-N 43 -n 3434` in the template: ATM 80, ICE 160,
 SCHISM 3194; `partition.prop` for 3194 cores). CICE steps and couples every

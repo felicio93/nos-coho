@@ -405,7 +405,7 @@ Model-specific settings:
   them, if ever, before the setup phase.
 - **M12 and M15 (ice)**: nothing extra. The setup step `gen_ice_mask`
   writes `fix/ice_mask.gr3` (no ice on land and intertidal nodes) and both
-  ice models use it. Look at `fix/ice_mask.png` after the setup phase.
+  ice models use it. Look at `fix/ice_mask.jpg` after the setup phase.
 
 ### 5c. Build, one project at a time
 

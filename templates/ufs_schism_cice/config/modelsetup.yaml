@@ -228,7 +228,7 @@ estuary_depth_threshold: -10.0
 # reads the file (mice_ice_mask patch), CICE gets it through the kmt of
 # gen_cice_grid. Without it, the mushy ice thermodynamics fails on the fresh
 # ice made from dry nodes (M15 Nov 2024 on Gaea). Made once; move the file
-# aside to remake it. fix/ice_mask.png shows the mask.
+# aside to remake it. fix/ice_mask.jpg shows the mask.
 ice_mask:
   margin_m: 0.5        # added to the tidal amplitude sum (m)
   min_depth_m: 0.0     # nodes shallower than this never carry ice (m)

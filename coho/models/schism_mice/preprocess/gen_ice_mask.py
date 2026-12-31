@@ -30,7 +30,7 @@ Settings (modelsetup.yaml, ice_mask:):
   constituents  null   default: the model's tidal_constituents
 
 Outputs: fix/ice_mask.gr3 (1/0 per node), fix/ice_mask_tide.gr3 (the
-amplitude sum, m, for plots) and fix/ice_mask.png. Made once; move the files
+amplitude sum, m, for plots) and fix/ice_mask.jpg. Made once; move the files
 aside to remake them.
 """
 
@@ -41,7 +41,7 @@ from coho.core.config import model_dir
 DEFAULTS = {"margin_m": 0.5, "min_depth_m": 0.0, "constituents": None}
 MASK_FILE = "ice_mask.gr3"
 TIDE_FILE = "ice_mask_tide.gr3"
-PLOT_FILE = "ice_mask.png"
+PLOT_FILE = "ice_mask.jpg"
 
 
 def settings(cfg: dict) -> dict:
@@ -117,7 +117,7 @@ def plot_mask(path: Path, lon, lat, depth, amp, mask):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     lo = np.asarray(lon) % 360.0 if np.ptp(lon) > 180 else np.asarray(lon)
-    fig, ax = plt.subplots(1, 2, figsize=(16, 7), constrained_layout=True)
+    fig, ax = plt.subplots(2, 1, figsize=(10, 12), constrained_layout=True)
     sc = ax[0].scatter(lo, lat, c=amp, s=0.2, cmap="viridis",
                        rasterized=True)
     fig.colorbar(sc, ax=ax[0], label="sum of TPXO amplitudes (m)")

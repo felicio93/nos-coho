@@ -29,7 +29,7 @@ Per day (Stage 1, SLURM array, one task per few days):
                                         same two ice edges
     stats/seaice__<YYYYMMDD>.json       statistics below
 Then (Stage 2, after Stage 1): compare_seaice.gif, compare_seaice_diff.gif,
-compare_seaice_stats.csv and compare_seaice_timeseries.png in
+compare_seaice_stats.csv and compare_seaice_timeseries.jpg in
 P{ID}/P{ID}_compare_seaice/.
 
 Statistics (on the compared cells; areas use the true cell area):
@@ -558,7 +558,7 @@ def assemble(cfg):
         wr = csv.DictWriter(f, fieldnames=list(stats[0]))
         wr.writeheader()
         wr.writerows(stats)
-    _plot_timeseries(cfg, stats, odir / "compare_seaice_timeseries.png")
+    _plot_timeseries(cfg, stats, odir / "compare_seaice_timeseries.jpg")
     fps  = int(cfg.get("compare_seaice_fps", 4))
     keep = bool(cfg.get("keep_frames", True))
     pc.assemble_gif(sorted((odir / "frames").glob("seaice__*.jpg")),

@@ -32,7 +32,7 @@ amplitudes of the forced constituents at the node (an upper bound of the
 lowest astronomical tide; TPXO land cells take the nearest ocean value). So
 the cutoff follows the tide: about 5 m and more in Cook Inlet, about 1 m in
 Norton Sound. `min_depth_m` sets a fixed minimum on top. Check
-`fix/ice_mask.png` before running.
+`fix/ice_mask.jpg` before running.
 
 - MICE (`schism_mice`, `schism_wwm_mice`): the `mice_ice_mask` patch reads
   `ice_mask.gr3` (linked into every run folder), skips the ice
@@ -57,7 +57,7 @@ Once per project, in this order; settings in `modelsetup.yaml`.
 | `replicate_fix` | interactive | all but 2 | property files from another project or a folder of fix files covering this domain (e.g. STOFS-3D-Atlantic; mesh from `hgrid.ll`, `hgrid.gr3` or a property `.gr3`): property `.gr3` files (linear, incl. `drag`/`manning`/`rough`; `watertype` and `estuary` nearest) and `tvd.prop` (nearest element) interpolated from `replicate_from`, `station.in`/`source_*.csv` linked, job files copied if still the starter templates; `replicate_depth: true` also takes the source mesh's depths (off by default). Never overwrites; QA in `fix/replicate_fix.txt` |
 | `gen_nudge_gr3` | interactive | all but 2 | `fix/TEM_nudge.gr3` + `SAL_nudge.gr3`: STOFS-3D-Atlantic / pyschism linear ramp from `1/(rnu_day*86400)` on the open boundary to 0 at `rlmax` (`nudge_gr3`; degrees, or great-circle km with `units: km`; settings per boundary with `per_boundary`); overlapping zones keep the largest value; existing files kept |
 | `gen_estuary` | interactive | all but 2 | `fix/estuary.gr3` + `bin/gen_*_from_nc.in` |
-| `gen_ice_mask` | interactive | I, C | `fix/ice_mask.gr3`: 1 where sea ice may exist, 0 at land and intertidal nodes (`depth > sum of the TPXO amplitudes of the tidal constituents + margin_m`; `ice_mask:` in `modelsetup.yaml`), plus `ice_mask_tide.gr3` (the amplitude sum) and `ice_mask.png`. Read by MICE (`mice_ice_mask` patch) and by `gen_cice_grid`. See [Ice mask](#ice-mask). Kept if present |
+| `gen_ice_mask` | interactive | I, C | `fix/ice_mask.gr3`: 1 where sea ice may exist, 0 at land and intertidal nodes (`depth > sum of the TPXO amplitudes of the tidal constituents + margin_m`; `ice_mask:` in `modelsetup.yaml`), plus `ice_mask_tide.gr3` (the amplitude sum) and `ice_mask.jpg`. Read by MICE (`mice_ice_mask` patch) and by `gen_cice_grid`. See [Ice mask](#ice-mask). Kept if present |
 | `gen_wwmbnd` | interactive | W | `fix/wwmbnd.gr3` |
 | `gen_ww3_mesh` | interactive + 1 SLURM job | R | once per project: `mesh.msh` (from `hgrid.ll`, same node numbering; each quad split into two triangles along its shorter diagonal, since WW3 reads triangles only and the coupling is node-based; every triangle checked for collapse in single precision), `mod_def.ww3` + `ST4TABUHF2.bin` (`ww3_grid` from the UFS build), `ww3_ESMFmesh.nc` (`ESMF_Scrip2Unstruct`). Files already in `fix/` are kept and checked, never overwritten |
 | `gen_cice_grid` | 1 SLURM job | C | once per project: `fix/cice/` grid, `kmt`, bathymetry and ESMF mesh from `hgrid.ll` (`cice_grid:` in `modelsetup.yaml`); a cell is ocean when it is inside the mesh and mostly ice-allowed in `fix/ice_mask.gr3` (`use_ice_mask`, `min_ice_fraction`); kept if present |

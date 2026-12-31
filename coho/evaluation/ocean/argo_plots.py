@@ -20,8 +20,17 @@ written by the ``collocate_argo`` step:
       2 × 2 panel: Argo observed profiles (a), SCHISM model profiles (b),
       depth-resolved Mean Bias ± 1σ (c), and RMSE (d). One figure per variable.
 
+  Plot 5 — Per-float maps and sections (tracks/<float>.jpg,
+      sections/<float>_<var>.jpg): each float's profiles on the whole domain
+      coloured by time; with that map on top, depth-time sections of Argo,
+      model and model - Argo. The float number comes from the raw GDAC daily
+      files kept by download_argo (obs/argo/<region>/raw/).
+
+  Profiles outside the mesh (in its lon/lat box but over land or beyond the
+  coast) are left out of every plot.
+
   Plot 4 — Spatial skill map (argo_skill_map_{var}.jpg)
-      Two-panel scatter map: left = per-profile RMSE, right = per-profile R².
+      Two-panel scatter map: top = per-profile RMSE, bottom = per-profile R².
       Profiles with no model overlap shown as gray dots. One figure per variable.
 
 All axis limits, colormaps and colour ranges are fully configurable via
@@ -641,12 +650,10 @@ def plot_argo_skill_map(cfg, ds, var: str, out_dir: Path,
         lon_min = float(lons.min())-PADDING_LON; lon_max = float(lons.max())+PADDING_LON
         lat_min = float(lats.min())-PADDING_LAT; lat_max = float(lats.max())+PADDING_LAT
 
-    # Size: two panels side by side. Remove the +0.8 extra height that was
-    # creating a large gap between the suptitle and the axes when
-    # constrained_layout distributes the whitespace.
+    # Size: two panels, one above the other (no two-column figures).
     fw_one, fh = _aspect_figsize(lon_min, lon_max, lat_min, lat_max)
     fig, (ax_rmse, ax_r2) = plt.subplots(
-        1, 2, figsize=(fw_one * 2 + 0.5, fh),
+        2, 1, figsize=(fw_one + 0.5, fh * 2 + 0.4),
         constrained_layout=True)
 
     # ---- Draw both panels ----
@@ -706,6 +713,132 @@ def plot_argo_skill_map(cfg, ds, var: str, out_dir: Path,
 # Top-level entry point
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Plot 5 — Per-float track maps and depth-time sections
+# ---------------------------------------------------------------------------
+
+def _float_ids(cfg, ds) -> np.ndarray:
+    """Argo float (PLATFORM_NUMBER) of every collocated profile. The
+    collocated and processed files do not carry it (OCSTrack drops it when
+    loading), so it is read from the raw daily GDAC files kept by
+    download_argo (obs/argo/<region>/raw/YYYY/MM/YYYYMMDD_prof.nc) and
+    matched on time (1 h) and position (0.01 deg). 'unknown' where no raw
+    file or no match."""
+    import netCDF4
+    import pandas as pd
+    region = str(cfg.get("argo_region", "pacific_ocean"))
+    raw = model_dir(cfg) / "obs" / "argo" / region / "raw"
+    times = pd.to_datetime(ds["time"].values)
+    lons = np.asarray(ds["lon"].values, float) % 360.0
+    lats = np.asarray(ds["lat"].values, float)
+    ids = np.array(["unknown"] * len(times), dtype=object)
+    for day in sorted(set(times.strftime("%Y%m%d"))):
+        f = raw / day[:4] / day[4:6] / f"{day}_prof.nc"
+        if not f.exists():
+            continue
+        try:
+            with netCDF4.Dataset(f) as nc:
+                nc.set_auto_mask(False)
+                plat = netCDF4.chartostring(nc["PLATFORM_NUMBER"][:])
+                juld = np.asarray(nc["JULD"][:], float)
+                rlat = np.asarray(nc["LATITUDE"][:], float)
+                rlon = np.asarray(nc["LONGITUDE"][:], float) % 360.0
+        except Exception as exc:
+            print(f"  [plot_argo] {f.name}: {exc}")
+            continue
+        rt = pd.Timestamp("1950-01-01") + pd.to_timedelta(juld, unit="D")
+        for i in np.flatnonzero(times.strftime("%Y%m%d") == day):
+            dt = np.abs((rt - times[i]).total_seconds())
+            dd = np.abs(rlat - lats[i]) + np.abs(((rlon - lons[i] + 180) % 360) - 180)
+            ok = (dt < 3600) & (dd < 0.01)
+            if ok.any():
+                ids[i] = str(plat[np.flatnonzero(ok)[np.argmin(dd[ok])]]).strip()
+    n = int((ids != "unknown").sum())
+    print(f"  [plot_argo] float ids: {n} of {len(ids)} profiles matched in {raw}")
+    return ids
+
+
+def plot_argo_floats(cfg, datasets: dict, out_dir: Path, boundaries,
+                     max_depth: float, dpi: int):
+    """tracks/<float>.jpg: the float's profiles on the whole domain, coloured
+    by time; sections/<float>_<var>.jpg: the same map, then depth-time
+    sections of Argo, model and model - Argo (depth <= max_depth)."""
+    from coho.evaluation import plot_common as pc
+    first = datasets[next(iter(datasets))]
+    ids = _float_ids(cfg, first)
+    ids_by_var = {}
+    for var, ds in datasets.items():
+        same = (len(ds["time"]) == len(first["time"])
+                and np.array_equal(ds["time"].values, first["time"].values))
+        ids_by_var[var] = ids if same else _float_ids(cfg, ds)
+    if (ids == "unknown").all():
+        print("  [plot_argo] no float ids (raw Argo files missing): per-float "
+              "maps and sections skipped.")
+        return
+    t0, t1 = cfg["start_date"], cfg["end_date"]
+    tdir = out_dir / "tracks"; tdir.mkdir(exist_ok=True)
+    sdir = out_dir / "sections"; sdir.mkdir(exist_ok=True)
+    if boundaries and "mesh_extent" in boundaries:
+        x0, x1, y0, y1 = boundaries["mesh_extent"]
+        fw, fh = _aspect_figsize(x0 - PADDING_LON, x1 + PADDING_LON,
+                                 y0 - PADDING_LAT, y1 + PADDING_LAT)
+    else:
+        fw, fh = 10.0, 6.0
+    times_all = first["time"].values
+    for fid in sorted(set(ids) - {"unknown"}):
+        sel = np.flatnonzero(ids == fid)
+        lon = first["lon"].values[sel]; lat = first["lat"].values[sel]
+        tt = times_all[sel]
+        title = (f"Argo float {fid}: {len(sel)} profiles, "
+                 f"{np.datetime_as_string(tt.min(), 'D')} to {np.datetime_as_string(tt.max(), 'D')}")
+        fig, ax = plt.subplots(figsize=(fw + 1.2, fh), constrained_layout=True)
+        sc = pc.track_map(ax, cfg, boundaries, lon, lat, tt, t0, t1, s=25, title=title)
+        pc.time_colorbar(fig, sc, ax)
+        fig.savefig(tdir / f"{fid}.jpg", dpi=dpi)
+        plt.close(fig)
+        for var, ds in datasets.items():
+            meta = VAR_META[var]
+            vsel = np.flatnonzero(ids_by_var[var] == fid)
+            if vsel.size == 0:
+                continue
+            obs = np.asarray(ds[meta["obs_var"]].values[vsel], float)
+            mod = np.asarray(ds[meta["mod_var"]].values[vsel], float)
+            z = _depth_pos(np.asarray(ds["depth"].values[vsel], float))
+            tv = np.repeat(ds["time"].values[vsel][:, None], obs.shape[1], axis=1)
+            keep = np.isfinite(obs) & np.isfinite(z) & (z <= max_depth)
+            if keep.sum() < 5:
+                continue
+            vlo, vhi = _xlim(cfg, meta["xlim_key"]) or tuple(np.nanpercentile(obs[keep], [1, 99]))
+            both = keep & np.isfinite(mod)
+            dl = float(np.nanpercentile(np.abs(mod[both] - obs[both]), 95)) if both.any() else 1.0
+            dlo, dhi = _xlim(cfg, meta["bias_xlim_key"]) or (-dl, dl)
+            fig, axm, axs = pc.section_figure(boundaries)
+            pad = np.timedelta64(5, "D")
+            tlo, thi = tt.min() - pad, tt.max() + pad
+            sc = pc.track_map(axm, cfg, boundaries, lon, lat, tt, tlo, thi,
+                              s=25, title=title)
+            pc.time_colorbar(fig, sc, axm, fmt="%Y-%m-%d")
+            for ax, v, m, ttl, cmap, a, b in (
+                    (axs[0], obs, keep, "Argo", "viridis", vlo, vhi),
+                    (axs[1], mod, keep & np.isfinite(mod), f"M{cfg['project_id']}", "viridis", vlo, vhi),
+                    (axs[2], mod - obs, both, f"M{cfg['project_id']} - Argo", "RdBu_r", dlo, dhi)):
+                s2 = ax.scatter(tv[m], z[m], c=v[m], s=14, marker="s", cmap=cmap,
+                                vmin=a, vmax=b, rasterized=True)
+                fig.colorbar(s2, ax=ax, label=meta["unit"], pad=0.01)
+                ax.set_ylim(max_depth, 0)
+                ax.set_xlim(tlo, thi)
+                ax.set_ylabel("depth (m)")
+                ax.set_title(ttl, fontweight="bold", loc="left")
+                ax.grid(alpha=0.3)
+            e = (mod - obs)[both]
+            fig.suptitle(f"{meta['label']}, float {fid}: n {e.size:,}, bias {np.mean(e):+.3f}, "
+                         f"RMSE {np.sqrt(np.mean(e ** 2)):.3f} {meta['unit']}",
+                         fontweight="bold")
+            fig.savefig(sdir / f"{fid}_{var}.jpg", dpi=dpi)
+            plt.close(fig)
+    print(f"  [plot_argo] per-float maps -> tracks/, sections -> sections/")
+
+
 def run_plot_argo(cfg: dict, config_dir=None):
     out_dir = _out_dir(cfg)
     if not out_dir.is_dir():
@@ -743,6 +876,13 @@ def run_plot_argo(cfg: dict, config_dir=None):
         if ds is None:
             continue
         ds = _apply_dist_filter(ds, max_dist_km)
+        # profiles inside the domain's lon/lat box but outside the mesh (over
+        # land or beyond the coast of an irregular mesh) are left out
+        from coho.evaluation import plot_common as pc
+        inside = pc.inside_domain(cfg, ds["lon"].values, ds["lat"].values)
+        if (~inside).any():
+            print(f"  [plot_argo] {var}: {int((~inside).sum())} profile(s) outside the mesh left out")
+            ds = ds.isel(time=inside)
         if ds.sizes.get("time", 0) == 0:
             print(f"  [plot_argo] {var}: no profiles after filter, skipping.")
             continue
@@ -761,6 +901,10 @@ def run_plot_argo(cfg: dict, config_dir=None):
         plot_argo_profiles(cfg, ds, var, out_dir, max_depth, dpi)
         plot_argo_skill_map(cfg, ds, var, out_dir, max_depth,
                             skill_max_depth, dpi, boundaries)
+
+    # Plot 5: per-float maps and sections
+    plot_argo_floats(cfg, datasets, out_dir, boundaries, max_depth, dpi)
+    for ds in datasets.values():
         ds.close()
 
     (out_dir / "plot_argo.done").touch()

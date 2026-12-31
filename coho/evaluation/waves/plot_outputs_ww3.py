@@ -17,7 +17,8 @@ Variables plotted (configured via plot_outputs_ww3_vars in postprocess.yaml):
   HS    Significant wave height (m)
   T01   Mean wave period Tm0,1 (s)
   FP0   Peak frequency (s-1)  -> plotted as peak period Tp = 1/FP0
-  THM   Mean wave direction (rad) -> converted to degrees
+  THM   Mean wave direction (degrees in the file, units attribute 'rad'; converted
+        only if the values are radians)
   CX    Mean current x-component (m/s)
   CY    Mean current y-component (m/s)
   UAX   Mean wind x-component (m/s)
@@ -236,7 +237,11 @@ def frames_for_file(cfg: dict, nc_path: Path):
         # Optional transform
         transform = vc.get("transform")
         if transform == "rad2deg":
-            raw = np.rad2deg(raw)
+            # WW3's history output (wav_history_mod) writes the directions in
+            # degrees (nautical, coming from) although the units attribute
+            # says rad: convert only values that really are radians.
+            if np.nanmax(np.abs(raw)) <= 2.0 * np.pi + 0.01:
+                raw = np.rad2deg(raw)
         elif transform == "inv":
             with np.errstate(divide="ignore", invalid="ignore"):
                 raw = np.where(raw > 0, 1.0 / raw, np.nan)

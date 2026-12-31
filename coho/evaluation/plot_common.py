@@ -143,3 +143,88 @@ def var_spec(entry: dict) -> dict:
         "layer":       entry.get("layer", "surface"),
         "loc":         str(entry.get("loc", "node")).lower(),
     }
+
+
+def mesh_geometry(cfg: dict):
+    """(x, y, triangles) of the run's fix/hgrid.gr3 (or hgrid.ll), cached per
+    file; None if there is no mesh file."""
+    from coho.core.config import model_dir
+    from coho.core.geo import mesh_triangles
+    from coho.core.vgrid import read_hgrid
+    for name in ("hgrid.gr3", "hgrid.ll"):
+        p = model_dir(cfg) / "fix" / name
+        if p.exists():
+            key = str(p.resolve())
+            if key not in _MESH_CACHE:
+                x, y, _, i34, conn = read_hgrid(p)
+                _MESH_CACHE[key] = (x, y, mesh_triangles(i34, conn))
+            return _MESH_CACHE[key]
+    return None
+
+
+_MESH_CACHE: dict = {}
+
+
+def inside_domain(cfg: dict, lon, lat):
+    """Points inside the run's mesh (not only its lon/lat box); all True if
+    the mesh file is missing."""
+    import numpy as np
+    from coho.core.geo import inside_mesh
+    g = mesh_geometry(cfg)
+    if g is None:
+        return np.ones(np.size(lon), dtype=bool)
+    return inside_mesh(lon, lat, *g)
+
+
+def track_map(ax, cfg: dict, boundaries, lon, lat, times, tmin, tmax,
+              cmap="turbo", s=6, title=None):
+    """Whole-domain map with mesh boundaries and a track (glider, Argo float)
+    coloured by time; returns the scatter (for a colorbar with
+    time_colorbar)."""
+    import matplotlib.dates as mdates
+    import numpy as np
+    from coho.core.compare import plot_lon
+    from coho.core.plot_style import PADDING_LAT, PADDING_LON, _draw_boundaries
+    _draw_boundaries(ax, boundaries)
+    tn = mdates.date2num(np.asarray(times, dtype="datetime64[ms]").astype(object))
+    t0, t1 = (mdates.date2num(np.datetime64(str(v), "ms").astype(object)) for v in (tmin, tmax))
+    sc = ax.scatter(plot_lon(cfg, lon), lat, c=tn, cmap=cmap, vmin=t0, vmax=t1,
+                    s=s, edgecolor="none", zorder=6, rasterized=True)
+    if boundaries is not None and "mesh_extent" in boundaries:
+        x0, x1, y0, y1 = boundaries["mesh_extent"]
+        ax.set_xlim(x0 - PADDING_LON, x1 + PADDING_LON)
+        ax.set_ylim(y0 - PADDING_LAT, y1 + PADDING_LAT)
+    ax.set_aspect("equal")
+    ax.set_xlabel("Longitude (°E)")
+    ax.set_ylabel("Latitude (°N)")
+    ax.grid(True, linestyle="--", alpha=0.3, zorder=0)
+    if title:
+        ax.set_title(title, fontweight="bold")
+    return sc
+
+
+def time_colorbar(fig, sc, ax, label="date", fmt="%Y-%m"):
+    import matplotlib.dates as mdates
+    cb = fig.colorbar(sc, ax=ax, pad=0.01)
+    cb.set_label(label)
+    cb.ax.yaxis.set_major_formatter(mdates.DateFormatter(fmt))
+    return cb
+
+
+def section_figure(boundaries, width=12.0, section_h=3.2):
+    """Figure for a track's sections: a whole-domain map on top (its height
+    from the domain's shape, so the map fills the width), then three
+    depth-time panels sharing the time axis. Returns (fig, map_ax, [3 axes])."""
+    import matplotlib.pyplot as plt
+    from coho.core.plot_style import PADDING_LAT, PADDING_LON
+    map_h = 4.0
+    if boundaries is not None and "mesh_extent" in boundaries:
+        x0, x1, y0, y1 = boundaries["mesh_extent"]
+        dx, dy = (x1 - x0) + 2 * PADDING_LON, (y1 - y0) + 2 * PADDING_LAT
+        map_h = min(7.0, max(2.5, (width - 1.6) * dy / max(dx, 1e-6)))
+    fig = plt.figure(figsize=(width, map_h + 3 * section_h + 0.8), constrained_layout=True)
+    gs = fig.add_gridspec(4, 1, height_ratios=[map_h, section_h, section_h, section_h])
+    axm = fig.add_subplot(gs[0])
+    axs = [fig.add_subplot(gs[1])]
+    axs += [fig.add_subplot(gs[k], sharex=axs[0]) for k in (2, 3)]
+    return fig, axm, axs

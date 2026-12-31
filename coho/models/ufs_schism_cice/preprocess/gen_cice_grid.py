@@ -11,7 +11,7 @@ CICE regional grid made from the SCHISM mesh (once per project, --phase setup).
                     fix/cice/mesh_cice.nc    ESMF unstructured mesh of the
                                              same cells (mesh_ice), with
                                              elementMask = kmt
-                    fix/cice/cice_grid.png   kmt and bathymetry, for a look
+                    fix/cice/cice_grid.jpg   kmt and bathymetry, for a look
 
 The grid is a regular lon/lat grid over the mesh's bounding box, the kind used
 by the UFS-Coastal Bering Sea case (Joseph Smith's generate_cice_grid_coastal.m,
@@ -347,7 +347,7 @@ def plot_grid(path: Path, f: dict, kmt, depth, lon, lat, g: dict):
     import matplotlib.pyplot as plt
     ext = [g["lon0"], g["lon0"] + g["nx"] * g["dlon"],
            g["lat0"], g["lat0"] + g["ny"] * g["dlat"]]
-    fig, ax = plt.subplots(1, 2, figsize=(16, 7), constrained_layout=True)
+    fig, ax = plt.subplots(2, 1, figsize=(10, 12), constrained_layout=True)
     ax[0].imshow(kmt, origin="lower", extent=ext, cmap="Blues", vmin=0,
                  vmax=1.5, aspect="auto", interpolation="nearest")
     step = max(1, lon.size // 50000)
@@ -443,9 +443,9 @@ def run_gen_cice_grid(cfg: dict) -> bool:
     for p, t in tmp.items():
         t.replace(out / p)
     try:
-        plot_grid(out / "cice_grid.png", f, kmt, depth, lon, lat, g)
+        plot_grid(out / "cice_grid.jpg", f, kmt, depth, lon, lat, g)
     except Exception as exc:                      # the plot is only a check
-        print(f"  WARNING: cice_grid.png not made: {exc}")
+        print(f"  WARNING: cice_grid.jpg not made: {exc}")
     sentinel.write_text(f"nx {g['nx']}\nny {g['ny']}\n")
     print(f"  Written: {', '.join(PRODUCTS)} in {out}")
     return write_cice_cover(cfg)

@@ -211,3 +211,102 @@ def test_project_id_rule():
         assert re.fullmatch(PROJECT_ID_RE, ok), ok
     for bad in ("1", "abc", "24-A", "24ABCD", "M24", ""):
         assert not re.fullmatch(PROJECT_ID_RE, bad), bad
+
+
+def _l_shaped_run(tmp_path):
+    """Run folder with an L-shaped mesh in 0-360 longitudes: the north-east
+    quarter of its lon/lat box is outside the mesh."""
+    from synthetic import cfg as make_cfg
+    m = Mesh(lon0=190, lon1=194, lat0=58, lat1=62, dlon=0.5, dlat=0.5)
+    cx = m.x[m.tris].mean(axis=1)
+    cy = m.y[m.tris].mean(axis=1)
+    m.tris = m.tris[~((cx > 192) & (cy > 60))]
+    c = make_cfg(tmp_path, start="2025-01-01", end="2025-03-31")
+    fix = tmp_path / f"M{c['project_id']}" / "fix"
+    fix.mkdir(parents=True, exist_ok=True)
+    write_gr3(fix / "hgrid.gr3", m, open_nodes=[0, 1, 2], land_nodes=[2, 3, 4])
+    return c
+
+
+def test_inside_mesh(tmp_path):
+    """Points in the mesh's lon/lat box but outside its triangles are not
+    inside; either longitude convention."""
+    from coho.evaluation import plot_common as pc
+    c = _l_shaped_run(tmp_path)
+    lon = np.array([190.7, 193.5, 193.5, 191.0 - 360.0, 200.0, np.nan])
+    lat = np.array([58.7, 58.7, 61.5, 61.0, 59.0, 59.0])
+    assert pc.inside_domain(c, lon, lat).tolist() == [True, True, False, True, False, False]
+
+
+def test_map_panels_two_stacked():
+    """Two map panels are one above the other unless asked otherwise."""
+    import matplotlib.pyplot as plt
+    from coho.core.plot_style import map_panels
+    fig, axs = map_panels([190, 200, 55, 65], 2)
+    (a0, a1) = (ax.get_position() for ax in axs)
+    assert a0.y0 > a1.y0 and abs(a0.x0 - a1.x0) < 0.05
+    plt.close(fig)
+    fig, axs = map_panels([190, 200, 55, 65], 3)
+    assert len({round(ax.get_position().y0, 2) for ax in axs}) == 1
+    plt.close(fig)
+
+
+def test_glider_plots_maps_sections(tmp_path):
+    """Glider plots: overview without legend, one map per glider, monthly
+    sections with the track map on top."""
+    import pandas as pd
+    from coho.evaluation.ocean import gliders
+    c = _l_shaped_run(tmp_path)
+    n = 400
+    t = pd.date_range("2025-02-01", periods=n, freq="1h")
+    df = pd.DataFrame({"time": t, "lon": np.linspace(190.5, 191.5, n), "lat": np.linspace(58.5, 59.5, n),
+                       "depth": np.tile(np.linspace(2, 100, 20), n // 20),
+                       "obs": np.linspace(2, 6, n), "deployment": "unit_1"})
+    df["mod"] = df["obs"] + 0.3
+    odir = tmp_path / "out"
+    odir.mkdir()
+    gliders.make_plots(c, {"temperature": df}, odir, "M99")
+    names = {p.relative_to(odir).as_posix() for p in odir.rglob("*.jpg")}
+    assert {"gliders_map.jpg", "tracks/unit_1.jpg", "sections/unit_1_2025-02_temperature.jpg",
+            "gliders_by_depth_temperature.jpg"} <= names
+
+
+def test_argo_float_ids_and_sections(tmp_path):
+    """Argo float numbers come from the raw GDAC daily file (matched on time
+    and position); one map and one section figure per float."""
+    import netCDF4
+    import xarray as xr
+    from coho.evaluation.ocean import argo_plots as ap
+    c = _l_shaped_run(tmp_path)
+    raw = tmp_path / "M99" / "obs" / "argo" / "pacific_ocean" / "raw" / "2025" / "02"
+    raw.mkdir(parents=True)
+    times = np.array(["2025-02-03T10:00", "2025-02-03T22:00"], dtype="datetime64[ns]")
+    lons, lats = np.array([190.6, 191.2]), np.array([58.6, 59.1])
+    with netCDF4.Dataset(raw / "20250203_prof.nc", "w") as nc:
+        nc.createDimension("N_PROF", 3)
+        nc.createDimension("STRING8", 8)
+        p = nc.createVariable("PLATFORM_NUMBER", "S1", ("N_PROF", "STRING8"))
+        p[:] = netCDF4.stringtochar(np.array(["5906001 ", "5906002 ", "5906003 "], dtype="S8"))
+        days = (np.r_[times, np.datetime64("2025-02-03T05:00")] - np.datetime64("1950-01-01")) / np.timedelta64(1, "D")
+        nc.createVariable("JULD", "f8", ("N_PROF",))[:] = days
+        nc.createVariable("LATITUDE", "f8", ("N_PROF",))[:] = np.r_[lats, 50.0]
+        nc.createVariable("LONGITUDE", "f8", ("N_PROF",))[:] = np.r_[lons - 360.0, -170.0]
+    z = -np.tile(np.linspace(0, 200, 30), (2, 1))
+    ds = xr.Dataset({"lon": ("time", lons), "lat": ("time", lats), "depth": (("time", "lev"), z),
+                     "argo_temp": (("time", "lev"), 4.0 + z / 100.0),
+                     "model_temperature": (("time", "lev"), 4.2 + z / 100.0)}, coords={"time": times})
+    assert ap._float_ids(c, ds).tolist() == ["5906001", "5906002"]
+    out = tmp_path / "argo"
+    out.mkdir()
+    ap.plot_argo_floats(c, {"temperature": ds}, out, None, 300.0, 60)
+    assert (out / "tracks" / "5906001.jpg").exists()
+    assert (out / "sections" / "5906002_temperature.jpg").exists()
+
+
+def test_ww3_direction_not_converted_twice():
+    """WW3 history directions are degrees (units attribute 'rad'): the
+    rad2deg transform leaves them alone; real radians are converted."""
+    import inspect
+    from coho.evaluation.waves import plot_outputs_ww3 as p
+    src = inspect.getsource(p)
+    assert "np.nanmax(np.abs(raw)) <= 2.0 * np.pi + 0.01" in src

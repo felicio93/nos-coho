@@ -368,8 +368,8 @@ def _save_jpeg(fig, path):
     print(f"  Wrote {path}")
 
 
-def _map_figure(lon, lat, ncols=2, panel_w=6.0):
-    """Side-by-side map panels sized to the domain.
+def _map_figure(lon, lat, nrows=2, panel_w=6.0):
+    """Map panels one above the other, sized to the domain.
 
     The panels use an equal-degree aspect, so a wide domain gives short
     maps; the figure height follows the domain instead of a fixed size,
@@ -378,10 +378,10 @@ def _map_figure(lon, lat, ncols=2, panel_w=6.0):
     w = float(np.nanmax(lon) - np.nanmin(lon)) or 1.0
     h = float(np.nanmax(lat) - np.nanmin(lat)) or 1.0
     panel_h = min(max(panel_w * h / w, 2.5), 8.0)
-    fig, axes = plt.subplots(1, ncols,
-                             figsize=(ncols * (panel_w + 1.8), panel_h + 1.4))
-    fig.subplots_adjust(left=0.06, right=0.94, bottom=0.12, top=0.86,
-                        wspace=0.22)
+    fig, axes = plt.subplots(nrows, 1,
+                             figsize=(panel_w + 1.8, nrows * (panel_h + 1.0) + 0.6))
+    fig.subplots_adjust(left=0.08, right=0.92, bottom=0.06, top=0.92,
+                        hspace=0.30)
     return fig, axes
 
 

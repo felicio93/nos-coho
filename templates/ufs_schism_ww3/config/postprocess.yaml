@@ -255,7 +255,7 @@ collocate_argo_plot_temp_rmse_xlim: [0, 2.5]
 collocate_argo_plot_psal_bias_xlim: [-5, 5]
 collocate_argo_plot_psal_rmse_xlim: [0, 4]
 collocate_argo_plot_temp_hist_ymax: 300    # profiles: y axis of the temperature histograms
-collocate_argo_plot_psal_hist_ymax: 1750   # profiles: y axis of the salinity histograms
+collocate_argo_plot_psal_hist_ymax: 1100   # profiles: y axis of the salinity histograms
 
 # --- Plot 3: Profile matrix ---
 collocate_argo_plot_temp_xlim: null
