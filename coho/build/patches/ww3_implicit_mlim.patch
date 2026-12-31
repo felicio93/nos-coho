@@ -1,19 +1,20 @@
 diff --git a/model/src/w3profsmd_pdlib.F90 b/model/src/w3profsmd_pdlib.F90
-index 420a3f6..f4e51b8 100644
+index 420a3f6..7b914a2 100644
 --- a/model/src/w3profsmd_pdlib.F90
 +++ b/model/src/w3profsmd_pdlib.F90
-@@ -5535,6 +5535,10 @@ CONTAINS
- #ifdef W3_DEBUGFREQSHIFT
-     USE W3GDATMD, only: FACHFA
-     USE W3GDATMD, only: MAPWN
+@@ -5539,6 +5539,11 @@ CONTAINS
+     USE W3IDATMD, only: FLCUR, FLLEV
+     USE W3WDATMD, only: VA, VAOLD
+     USE W3ADATMD, only: CG, WN
 +#if defined(W3_MLIM) && defined(W3_ST4)
 +    ! nos-coho patch (ww3_implicit_mlim): Miche cap after the implicit solve
 +    USE W3GDATMD, only: DDEN, FTE, FHMAX, WWNMEANP, SSTXFTWN
++    USE W3ADATMD, only: DW
 +#endif
+ #ifdef NOCGTABLE
+     USE W3ADATMD, only: DW
  #endif
-     USE W3IDATMD, only: FLCUR, FLLEV
-     USE W3WDATMD, only: VA, VAOLD
-@@ -5608,6 +5612,9 @@ CONTAINS
+@@ -5608,6 +5613,9 @@ CONTAINS
  #endif
      REAL*8  :: eVA, eVO, NEWDAC, MAXDAC
      REAL  :: CG1(0:NK+1), WN1(0:NK+1)
@@ -23,7 +24,7 @@ index 420a3f6..f4e51b8 100644
      LOGICAL :: LCONVERGED(NSEAL), LLWS(NSPEC)
  #ifdef WEIGHTS
      INTEGER :: ipiter(nseal), ipitergl(np_global), ipiterout(np_global)
-@@ -6341,6 +6348,38 @@ CONTAINS
+@@ -6341,6 +6349,38 @@ CONTAINS
              ENDDO
            ENDDO
          ENDIF ! B_JGS_LIMITER
