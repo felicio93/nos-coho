@@ -93,15 +93,51 @@ def _element_triangles(p, hgrid, i, lon, lat):
     sys.exit(f"ERROR: {hgrid}: element {i} has {n} nodes")
 
 
-def hgrid_to_msh(hgrid: Path, msh: Path):
+def read_depth_override(path) -> dict:
+    """{node id (1-based): depth (m, positive down)} of a ww3_depth_override
+    CSV with columns node,depth (a header line is allowed)."""
+    out = {}
+    if not path:
+        return out
+    for k, line in enumerate(Path(path).read_text().splitlines(), start=1):
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        a = [v.strip() for v in s.split(",")]
+        try:
+            out[int(a[0])] = float(a[1])
+        except (ValueError, IndexError):
+            if k == 1:                   # header
+                continue
+            sys.exit(f"ERROR: {path} line {k}: expected 'node,depth', got {s!r}")
+    return out
+
+
+def depth_override_path(cfg: dict, fix: Path):
+    """The ww3_depth_override file of the project, or None. A relative path is
+    taken from fix/."""
+    v = cfg.get("ww3_depth_override")
+    if not v:
+        return None
+    p = Path(str(v))
+    p = p if p.is_absolute() else fix / p
+    if not p.exists():
+        sys.exit(f"ERROR: ww3_depth_override {p} not found")
+    return p
+
+
+def hgrid_to_msh(hgrid: Path, msh: Path, override: dict = None):
     """Write the gmsh 2.0 version of an hgrid, triangles only.
 
     Same layout as the file used for the validated M14 run: nodes
     `id  lon  lat  depth`, elements `id  2  3  0  id  0  n1  n2  n3`, no
     boundary elements, no newline after $EndElements.  Depth stays positive
     down (ww3_grid.nml has UNST%SF = -1).  Quads are split in two triangles
-    (split_quad).  Returns (np, triangles written, quads split).
+    (split_quad).  override {node: depth} replaces the hgrid depth of those
+    nodes in WW3's mesh only (ww3_depth_override; SCHISM keeps the hgrid).
+    Returns (np, triangles written, quads split).
     """
+    override = override or {}
     with open(hgrid) as f:
         ne, np_ = _read_header(f, hgrid)
         lon, lat = [0.0] * (np_ + 1), [0.0] * (np_ + 1)
@@ -112,8 +148,9 @@ def hgrid_to_msh(hgrid: Path, msh: Path):
                 sys.exit(f"ERROR: {hgrid}: node {i} has id {p[0]} "
                          f"(ids must be 1..np in order)")
             lon[i], lat[i] = float(p[1]), float(p[2])
+            dep = override.get(i, float(p[3]))
             node_lines.append(f"{i}  {lon[i]:.10f}  {lat[i]:.10f}  "
-                              f"{float(p[3]):.10f}\n")
+                              f"{dep:.10f}\n")
         tris, nquad = [], 0
         for i in range(1, ne + 1):
             t = _element_triangles(f.readline().split(), hgrid, i, lon, lat)
@@ -136,9 +173,11 @@ def _area32(tris, x, y):
     return (x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a])
 
 
-def check_msh(hgrid: Path, msh: Path) -> list:
-    """Compare mesh.msh with the hgrid; returns a list of problems."""
+def check_msh(hgrid: Path, msh: Path, override: dict = None) -> list:
+    """Compare mesh.msh with the hgrid (and the ww3_depth_override depths);
+    returns a list of problems."""
     errs = []
+    override = override or {}
     with open(hgrid) as g, open(msh) as m:
         ne, np_ = _read_header(g, hgrid)
         if [m.readline().strip() for _ in range(5)][:4] != [
@@ -156,9 +195,10 @@ def check_msh(hgrid: Path, msh: Path) -> list:
         for i in range(1, np_ + 1):
             a, b = g.readline().split(), m.readline().split()
             lon[i], lat[i] = float(a[1]), float(a[2])
+            want = (float(a[1]), float(a[2]), override.get(i, float(a[3])))
             if (int(a[0]) != i or int(b[0]) != i
-                    or any(abs(float(a[k]) - float(b[k])) > TOL
-                           for k in (1, 2, 3))):
+                    or any(abs(w - float(b[k])) > TOL
+                           for w, k in zip(want, (1, 2, 3)))):
                 bad += 1
                 if bad <= 3:
                     errs.append(f"node {i}: hgrid {a[1:4]} vs msh {b[1:4]}")
@@ -254,10 +294,11 @@ def _sha(path: Path) -> str:
     return h.hexdigest()
 
 
-def input_hash(fix: Path, exe: Path) -> str:
-    return hashlib.sha256("|".join(
-        _sha(p) for p in (fix / "hgrid.ll", fix / "ww3_grid.nml",
-                          fix / "namelists.nml", exe)).encode()).hexdigest()
+def input_hash(fix: Path, exe: Path, override=None) -> str:
+    files = [fix / "hgrid.ll", fix / "ww3_grid.nml", fix / "namelists.nml", exe]
+    if override:
+        files.append(Path(override))
+    return hashlib.sha256("|".join(_sha(p) for p in files).encode()).hexdigest()
 
 
 def esmf_prefix_snippet() -> str:
@@ -290,6 +331,15 @@ def run_gen_ww3_mesh(cfg: dict, config_dir: Path):
             sys.exit(f"ERROR: fix/{name} is missing (hgrid.ll is the mesh; "
                      f"the other two are in templates/ufs_schism_ww3/fix/).")
 
+    ovr_path = depth_override_path(cfg, fix)
+    override = read_depth_override(ovr_path)
+    if override:
+        bad = [n for n in override if n < 1]
+        if bad:
+            sys.exit(f"ERROR: {ovr_path}: node ids must be >= 1 ({bad[:5]})")
+        dv = list(override.values())
+        print(f"  ww3_depth_override {ovr_path.name}: {len(override)} node(s) get their own WW3 "
+              f"depth ({min(dv):g} .. {max(dv):g} m); SCHISM keeps hgrid.gr3")
     present = {n: (fix / n).exists() for n in PRODUCTS}
     if not msh.exists():
         if any(present.values()):
@@ -298,15 +348,18 @@ def run_gen_ww3_mesh(cfg: dict, config_dir: Path):
                 "they cannot be checked against the mesh. Add the mesh.msh "
                 "they were made from, or remove them to make all again.")
         print("  fix/mesh.msh not found: converting hgrid.ll ...")
-        np_, ntri, nquad = hgrid_to_msh(fix / "hgrid.ll", msh)
+        np_, ntri, nquad = hgrid_to_msh(fix / "hgrid.ll", msh, override)
         print(f"  Wrote {msh}  (nodes={np_}, triangles={ntri}"
               + (f", of which {2 * nquad} from {nquad} split quads)"
                  if nquad else ")"))
     else:
         print("  fix/mesh.msh exists: kept.")
-    errs = check_msh(fix / "hgrid.ll", msh)
+    errs = check_msh(fix / "hgrid.ll", msh, override)
     if errs:
-        print("  ERROR: mesh.msh does not match hgrid.ll:")
+        print("  ERROR: mesh.msh does not match hgrid.ll" + (" and ww3_depth_override" if override else "")
+              + (": if ww3_depth_override changed, move fix/mesh.msh and the WW3 files "
+                 "(mod_def.ww3, ST4TABUHF2.bin, ww3_ESMFmesh.nc) aside to make them again"
+                 if override else ":"))
         for e in errs:
             print(f"    - {e}")
         sys.exit(1)
@@ -328,7 +381,7 @@ def run_gen_ww3_mesh(cfg: dict, config_dir: Path):
         sys.exit(f"ERROR: {exe} not found. It is installed by the UFS build "
                  f"(build.yaml install_tools: [ww3_ounp, ww3_grid]); run "
                  f"--phase build.")
-    new_hash = input_hash(fix, exe)
+    new_hash = input_hash(fix, exe, ovr_path)
     if sentinel.exists() and sentinel.read_text().strip() == new_hash \
             and all((fix / n).exists() for n in PRODUCTS):
         print("  gen_ww3_mesh: complete for these inputs. Skipping.")

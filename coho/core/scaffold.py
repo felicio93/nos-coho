@@ -503,8 +503,10 @@ def new_project(model: str, pid: str, root: Path,
     if model not in MODELS:
         print(f"ERROR: --model must be one of {', '.join(MODELS)}")
         sys.exit(1)
-    if not re.fullmatch(r"\d{2}", str(pid)):
-        print(f"ERROR: --id must be two digits, got {pid!r}")
+    from coho.orchestrator import PROJECT_ID_RE
+    if not re.fullmatch(PROJECT_ID_RE, str(pid)):
+        print(f"ERROR: --id must be two digits plus an optional variant suffix "
+              f"(e.g. 24A), got {pid!r}")
         sys.exit(1)
     src_cfg = TEMPLATES_DIR / model / "config"
     if not src_cfg.is_dir():

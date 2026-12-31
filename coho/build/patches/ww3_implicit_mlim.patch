@@ -1,0 +1,64 @@
+diff --git a/model/src/w3profsmd_pdlib.F90 b/model/src/w3profsmd_pdlib.F90
+index 420a3f6..f4e51b8 100644
+--- a/model/src/w3profsmd_pdlib.F90
++++ b/model/src/w3profsmd_pdlib.F90
+@@ -5535,6 +5535,10 @@ CONTAINS
+ #ifdef W3_DEBUGFREQSHIFT
+     USE W3GDATMD, only: FACHFA
+     USE W3GDATMD, only: MAPWN
++#if defined(W3_MLIM) && defined(W3_ST4)
++    ! nos-coho patch (ww3_implicit_mlim): Miche cap after the implicit solve
++    USE W3GDATMD, only: DDEN, FTE, FHMAX, WWNMEANP, SSTXFTWN
++#endif
+ #endif
+     USE W3IDATMD, only: FLCUR, FLLEV
+     USE W3WDATMD, only: VA, VAOLD
+@@ -5608,6 +5612,9 @@ CONTAINS
+ #endif
+     REAL*8  :: eVA, eVO, NEWDAC, MAXDAC
+     REAL  :: CG1(0:NK+1), WN1(0:NK+1)
++#if defined(W3_MLIM) && defined(W3_ST4)
++    REAL  :: EMLIM, WNMLIM, EBLIM, HMLIM
++#endif
+     LOGICAL :: LCONVERGED(NSEAL), LLWS(NSPEC)
+ #ifdef WEIGHTS
+     INTEGER :: ipiter(nseal), ipitergl(np_global), ipiterout(np_global)
+@@ -6341,6 +6348,38 @@ CONTAINS
+             ENDDO
+           ENDDO
+         ENDIF ! B_JGS_LIMITER
++#if defined(W3_MLIM) && defined(W3_ST4)
++        !
++        ! nos-coho patch (ww3_implicit_mlim): Miche-style depth limit on the
++        ! wave height after the implicit solve. With implicit source terms
++        ! (FSSOURCE, IMPSOURCE = T) W3SRCE returns before its section 6.b
++        ! (MLIM), so the implicit scheme has no depth limit on Hs. Same
++        ! formulation as W3SRCE 6.b: Hmax = FHMAX tanh(k d) / k, with the energy
++        ! and mean wavenumber of W3SPR4 (tail included) and the true depth.
++        ! VA(:,JSEA) is in the standard spectrum storage here (converted from
++        ! the solver variable by CG/CLATS in the loop above).
++        !
++        EMLIM  = 0.
++        WNMLIM = 0.
++        EBLIM  = 0.
++        DO IK = 1, NK
++          EBLIM = 0.
++          DO ITH = 1, NTH
++            EBLIM = EBLIM + VA(ITH+(IK-1)*NTH, JSEA)
++          END DO
++          EBLIM  = EBLIM * DDEN(IK) / CG(IK,ISEA)
++          EMLIM  = EMLIM  + EBLIM
++          WNMLIM = WNMLIM + EBLIM * (WN(IK,ISEA)**WWNMEANP)
++        END DO
++        EBLIM  = EBLIM / DDEN(NK)
++        EMLIM  = EMLIM  + EBLIM * FTE
++        WNMLIM = WNMLIM + EBLIM * SSTXFTWN
++        WNMLIM = ( MAX(1.E-7, WNMLIM) / MAX(1.E-7, EMLIM) )**(1./WWNMEANP)
++        HMLIM  = FHMAX * TANH(WNMLIM * MAX(0., DW(ISEA))) / MAX(1.E-4, WNMLIM)
++        IF ( EMLIM .GT. HMLIM*HMLIM/16. .AND. EMLIM .GT. 1.E-30 ) THEN
++          VA(1:NSPEC,JSEA) = VA(1:NSPEC,JSEA) * ( HMLIM*HMLIM/16. ) / EMLIM
++        END IF
++#endif
+       ENDIF  ! FLSOU
+     END DO ! JSEA
+ 

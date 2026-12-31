@@ -139,3 +139,75 @@ def test_plot_range():
     assert plot_range({"k": 0.5}, "k") == (-0.5, 0.5)
     assert plot_range({"k": [0, None]}, "k", (5, 9)) == (0.0, 9)
     assert plot_range({"k": None}, "k", (1, 2)) == (1, 2)
+
+
+def test_ww3_depth_override(tmp_path):
+    """WW3's mesh.msh takes ww3_depth_override depths at listed nodes, the
+    hgrid (SCHISM) keeps its own; the check expects exactly those depths."""
+    from coho.models.ufs_schism_ww3.preprocess import gen_ww3_mesh as g
+    hg = tmp_path / "hgrid.ll"
+    hg.write_text("m\n2 4\n"
+                  "1 190.0 60.0 3.0\n2 190.1 60.0 3.0\n3 190.1 60.1 40.0\n4 190.0 60.1 3.0\n"
+                  "1 3 1 2 3\n2 3 1 3 4\n")
+    ov = tmp_path / "ww3_depth_override.csv"
+    ov.write_text("node,depth\n1,10.0\n4,10.0\n")
+    o = g.read_depth_override(ov)
+    assert o == {1: 10.0, 4: 10.0}
+    msh = tmp_path / "mesh.msh"
+    assert g.hgrid_to_msh(hg, msh, o) == (4, 2, 0)
+    dep = {int(l.split()[0]): float(l.split()[3]) for l in msh.read_text().splitlines()[5:9]}
+    assert dep == {1: 10.0, 2: 3.0, 3: 40.0, 4: 10.0}
+    assert g.check_msh(hg, msh, o) == []
+    errs = g.check_msh(hg, msh)                       # without the override: mismatch
+    assert errs and "2 node(s) differ" in errs[-1]
+    plain = tmp_path / "plain.msh"
+    g.hgrid_to_msh(hg, plain)
+    assert g.check_msh(hg, plain) == [] and g.check_msh(hg, plain, o)
+    cfg = {"ww3_depth_override": "ww3_depth_override.csv"}
+    assert g.depth_override_path(cfg, tmp_path) == ov and g.depth_override_path({}, tmp_path) is None
+
+
+def test_ww3_depth_override_utility(tmp_path):
+    """utils/ww3_depth_override.py picks the floor-depth nodes near deep water,
+    writes node,depth and the maps."""
+    import importlib.util
+    from synthetic import ROOT
+    spec = importlib.util.spec_from_file_location("wdo", ROOT / "utils" / "ww3_depth_override.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    gx, gy = np.meshgrid(np.linspace(190, 192, 41), np.linspace(60, 61, 21))
+    x, y = gx.ravel(), gy.ravel()
+    d = np.full(x.size, 50.0)
+    d[x > 191.5] = 300.0                         # deep water on the east side
+    d[(x > 191.2) & (x <= 191.5)] = 3.0          # 3 m floor next to it (exposed)
+    d[x < 190.3] = 3.0                           # 3 m floor far from deep water
+    nx = 41
+    tris = []
+    for j in range(20):
+        for i in range(40):
+            k = j * nx + i
+            tris += [(k, k + 1, k + nx + 1), (k, k + nx + 1, k + nx)]
+    hg = tmp_path / "hgrid.ll"
+    with open(hg, "w") as f:
+        f.write(f"m\n{len(tris)} {x.size}\n")
+        f.writelines(f"{i + 1} {a:.6f} {b:.6f} {c:.3f}\n" for i, (a, b, c) in enumerate(zip(x, y, d)))
+        f.writelines(f"{k + 1} 3 {a + 1} {b + 1} {c + 1}\n" for k, (a, b, c) in enumerate(tris))
+    out, fig = tmp_path / "ovr.csv", tmp_path / "ovr.jpg"
+    m.main(["--hgrid", str(hg), "--at-depth", "3", "--near-depth", "100", "--within-km", "20",
+            "--new-depth", "10", "--out", str(out), "--plot", str(fig), "--zooms", "1"])
+    rows = np.loadtxt(out, delimiter=",", skiprows=1)
+    nodes = rows[:, 0].astype(int) - 1
+    assert (rows[:, 1] == 10).all() and (d[nodes] == 3).all()
+    assert (x[nodes] > 191.2).all() and nodes.size == ((x > 191.2) & (x <= 191.5)).sum()
+    assert fig.exists() and (tmp_path / "ovr_zoom1.jpg").exists()
+    from coho.models.ufs_schism_ww3.preprocess import gen_ww3_mesh as g
+    assert g.read_depth_override(out) == {int(n) + 1: 10.0 for n in nodes}
+
+
+def test_project_id_rule():
+    import re
+    from coho.orchestrator import PROJECT_ID_RE
+    for ok in ("10", "24", "24A", "24D1", "24D2"):
+        assert re.fullmatch(PROJECT_ID_RE, ok), ok
+    for bad in ("1", "abc", "24-A", "24ABCD", "M24", ""):
+        assert not re.fullmatch(PROJECT_ID_RE, bad), bad

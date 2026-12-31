@@ -164,6 +164,14 @@ med_pio_rearranger: "BOX"
 # -----------------------------------------------------------------------------
 wav_mesh_file: ww3_ESMFmesh.nc
 
+# WW3's own depths at listed nodes (gen_ww3_mesh): a CSV "node,depth" (1-based
+# hgrid node, depth in m positive down), relative to fix/ or absolute. Those
+# nodes get that depth in WW3's mesh.msh only; SCHISM keeps hgrid.gr3 (the two
+# models exchange sea level and currents, not bathymetry). E.g. to deepen, for
+# WW3, shallow areas exposed to swell (utils/ww3_depth_override.py writes such
+# a file). null = WW3 uses the hgrid depths.
+ww3_depth_override: null
+
 # -----------------------------------------------------------------------------
 # WW3 PIO (parallel I/O) settings
 # pio_numiotasks: number of I/O tasks for WW3 output

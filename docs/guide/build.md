@@ -72,7 +72,12 @@ hash, and `BUILD_INFO.yaml` records them. `ufs_schism_cice` uses
 `cice_coastal_snow.patch`: CICE's coastal mode took snow only from a
 negative `Faxa_rain`, so ERA5 forcing gave no snow; with the patch it uses
 `Faxa_snow` (DATM `SRATE_surface`, from ERA5 `msr` through `sflux_prc`
-`srate`) and rain = total - snow. A patched source must not be shared with
+`srate`) and rain = total - snow. `ufs_schism_ww3` can use `ww3_implicit_mlim.patch` (WW3 `w3profsmd_pdlib.F90`:
+the Miche-style depth limit on Hs applied after the implicit solve, which
+`W3SRCE` skips with `IMPSOURCE = T`) and `ww3_jgs_converge_pr1616.patch`
+(NOAA-EMC WW3 PR #1616: the implicit solver's convergence test uses the
+restored spectrum; not yet in the UFS-Coastal WW3), both with `dir: WW3`.
+A patched source must not be shared with
 unpatched projects:
 
 ```yaml

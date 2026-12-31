@@ -59,11 +59,16 @@ from typing import Optional
 # Config validation
 # =============================================================================
 
+# Project ids: two digits, optionally a short variant suffix (24A, 24D1).
+PROJECT_ID_RE = r"\d{2}[A-Za-z0-9]{0,3}"
+
+
 def validate_config(cfg: dict):
     """Validate config values that affect directory layout and execution."""
     pid = str(cfg.get("project_id", ""))
-    if not re.fullmatch(r"\d{2}", pid):
-        print(f"ERROR: project_id must be a two-digit string, got: {pid!r}")
+    if not re.fullmatch(PROJECT_ID_RE, pid):
+        print(f"ERROR: project_id must be two digits, optionally followed by up to three "
+              f"letters or digits (a variant, e.g. 24A, 24D1), got: {pid!r}")
         sys.exit(1)
 
     # grouping is already normalised by load_config; just check the result
@@ -583,7 +588,7 @@ def main():
                         "(schism, schism_2d, schism_wwm, schism_mice, schism_wwm_mice, "
                         "ufs_schism, ufs_schism_ww3, ufs_schism_cice)")
     parser.add_argument("--id", dest="project_id",
-                        help="--new-project: two-digit project id")
+                        help="--new-project: project id, two digits plus an optional variant suffix (24A)")
     parser.add_argument("--machine", default=None,
                         help="--new-project: machine profile "
                              "(coho/build/machines/<name>.yaml), e.g. gaeac6; "

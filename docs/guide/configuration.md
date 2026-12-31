@@ -22,7 +22,7 @@ the ones you want to change into your `<model_type>.yaml`.
 
 | Field | Description |
 |-------|-------------|
-| `project_id` | two-digit string (`"01"`) -> `M01`, `I01`, ... |
+| `project_id` | two digits (`"01"`), optionally a variant suffix of up to three letters or digits (`"24A"`, `"24D1"`) -> `M01`, `I01`, ... |
 | `model_type` | `schism`, `schism_2d`, `schism_wwm`, `schism_mice`, `schism_wwm_mice`, `ufs_schism`, `ufs_schism_ww3`, `ufs_schism_cice` |
 | `project_dir` | absolute parent directory on HPC |
 | `start_date` / `end_date` | inclusive, `YYYY-MM-DD` |

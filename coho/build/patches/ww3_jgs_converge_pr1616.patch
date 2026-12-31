@@ -1,0 +1,12 @@
+diff --git a/model/src/w3profsmd_pdlib.F90 b/model/src/w3profsmd_pdlib.F90
+index 420a3f6..e6a3ee0 100644
+--- a/model/src/w3profsmd_pdlib.F90
++++ b/model/src/w3profsmd_pdlib.F90
+@@ -6032,6 +6032,7 @@ CONTAINS
+               ENDDO
+             ENDDO
+ #endif
++          eSum(1:NSPEC) = VA(1:NSPEC,IP)
+           ELSE
+             U_JAC(1:NSPEC,IP) = eSum
+           END IF
