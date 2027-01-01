@@ -7,7 +7,10 @@
 !   FRLOW=0.04 Hz -> FREQ1=0.04
 !   FRHIGH=1.0 Hz -> XFR = (1.0/0.04)^(1/23) ~ 1.1419
 !   dt*nstep_wwm = 60*10 = 600s -> all DT* = 600.
-!   h0=0.01 -> DMIN=0.01
+!   DMIN=0.3 (not SCHISM's h0=0.01): with PDLIB a node is dry for WW3
+!   below DMIN; at 0.01 WW3 kept spectra on 1 cm flats (Yukon delta,
+!   Chukchi/Beaufort coast) and crashed in w3sin4 (TAUHFT2 index) during
+!   wetting and drying (M24A Nov, M24D1 Oct 2024). SCHISM keeps h0=0.01.
 ! -------------------------------------------------------------------- !
 
 &SPECTRUM_NML
@@ -39,7 +42,7 @@
   GRID%COORD        =  'SPHE'
   GRID%CLOS         =  'T'
   GRID%ZLIM         =  4.0
-  GRID%DMIN         =  0.01
+  GRID%DMIN         =  0.3
 /
 
 &UNST_NML

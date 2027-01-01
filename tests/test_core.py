@@ -310,3 +310,29 @@ def test_ww3_direction_not_converted_twice():
     from coho.evaluation.waves import plot_outputs_ww3 as p
     src = inspect.getsource(p)
     assert "np.nanmax(np.abs(raw)) <= 2.0 * np.pi + 0.01" in src
+
+
+def test_mesh_node_report(tmp_path, capsys):
+    """utils/mesh_node_report.py: metrics of the elements around a node
+    (a sliver shows a tiny smallest angle and area), summary and map."""
+    import importlib.util
+    from synthetic import ROOT
+    m = Mesh(lon0=190, lon1=191, lat0=60, lat1=61, dlon=0.25, dlat=0.25)
+    k = 12                                        # an interior node: squash it towards its east neighbour
+    m.x = m.x.copy()
+    m.x[k] = m.x[k + 1] - 0.002
+    hg = tmp_path / "hgrid.gr3"
+    write_gr3(hg, m, open_nodes=[0, 1], land_nodes=[1, 2])
+    spec = importlib.util.spec_from_file_location("mnr", ROOT / "utils" / "mesh_node_report.py")
+    mnr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mnr)
+    mnr.main(["--hgrid", str(hg), "--node", str(k + 1), "--map", str(tmp_path / "m.jpg"), "--map-km", "30"])
+    txt = capsys.readouterr().out
+    assert f"node {k + 1}:" in txt and "on a mesh boundary: no" in txt
+    assert "slivers: smallest angle < 10 deg" in txt and (tmp_path / "m.jpg").exists()
+    area, e, ang = mnr._tri_metrics(m.x, m.y, m.tris)
+    near = [i for i, t in enumerate(m.tris) if k in t]
+    assert ang[near].min() < 5 and np.allclose(ang.sum(axis=1), 180, atol=1e-6)
+    x2 = np.array([359.9, 0.1, 0.0]); y2 = np.array([0.0, 0.0, 0.1])
+    a2, _, _ = mnr._tri_metrics(x2, y2, np.array([[0, 1, 2]]))
+    assert 1e7 < abs(a2[0]) < 2e8                 # across 0/360: a small triangle, not a huge one

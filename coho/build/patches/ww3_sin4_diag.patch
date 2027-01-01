@@ -1,0 +1,54 @@
+diff --git a/model/src/w3src4md.F90 b/model/src/w3src4md.F90
+index 9820149..5754443 100644
+--- a/model/src/w3src4md.F90
++++ b/model/src/w3src4md.F90
+@@ -506,6 +506,9 @@ CONTAINS
+          RADE,                                      &
+ #endif
+          DELAB,ABMIN
++    ! nos-coho diagnostic patch (ww3_sin4_diag): node position for the report
++    USE W3GDATMD, ONLY: XGRD, YGRD
++    USE W3ODATMD, ONLY: IAPROC
+     USE W3GDATMD, ONLY: NK, NTH, NSPEC, DDEN, SIG, SIG2,         &
+          ESIN, ECOS, ZZWND, AALPHA, BBETA, ZZALP,&
+          TTAUWSHELTER, SSWELLF, DDEN2, DTH, SSINTHP,  &
+@@ -563,6 +566,8 @@ CONTAINS
+     REAL XI,DELI1,DELI2
+     REAL XJ,DELJ1,DELJ2
+     REAL XK,DELK1,DELK2
++    INTEGER, SAVE :: NCOHODIAG = 0
++    DOUBLE PRECISION :: XCOHO, YCOHO
+     REAL                    :: CONST, CONST0, CONST2, TAU1, TAU1NT, ZINF, TENSK
+     REAL X,ZARG,ZLOG,UST
+     REAL                    :: COSWIND, XSTRESS, YSTRESS, TAUHF
+@@ -946,6 +951,30 @@ CONTAINS
+       DELJ2=1. - DELJ1
+       IF (TTAUWSHELTER.GT.0) THEN
+         XK = LEVTAIL0/ DELTAIL
++        !
++        ! nos-coho diagnostic patch (ww3_sin4_diag): the table index I has no
++        ! lower bound; a negative or NaN spectral tail (LEVTAIL0) reads
++        ! TAUHFT2 outside 0:ILEVTAIL and the run segfaults here. Report the
++        ! node and the spectrum (first 200 cases per rank), then use the
++        ! lowest table row so the run goes on.
++        IF (.NOT. (XK .GE. 0.) .OR. .NOT. (XK .LT. 1.E20)) THEN
++          IF (NCOHODIAG .LT. 200) THEN
++            NCOHODIAG = NCOHODIAG + 1
++            XCOHO = -999.D0
++            YCOHO = -999.D0
++            IF (ASSOCIATED(XGRD)) THEN
++              XCOHO = XGRD(IY,IX)
++              YCOHO = YGRD(IY,IX)
++            END IF
++            WRITE(*,'(A,I6,A,I9,A,I4,2(A,F11.5),4(A,ES11.3),2(A,I6),2(A,ES11.3))') &
++                 ' NOSCOHO_SIN4 rank', IAPROC, ' node', IX, ' iy', IY, ' lon', XCOHO, ' lat', YCOHO, &
++                 ' levtail0', LEVTAIL0, ' U10', U, ' ustar', USTAR, ' z0', Z0, &
++                 ' nNaN', COUNT(.NOT. (A .EQ. A)), ' nNeg', COUNT(A .LT. 0.), &
++                 ' sumA', SUM(A), ' minA', MINVAL(A)
++            FLUSH(6)
++          END IF
++          XK = 0.
++        END IF
+         I = MIN (ILEVTAIL-1, INT(XK))
+         DELK1= MIN (1. ,XK-FLOAT(I))
+         DELK2=1. - DELK1

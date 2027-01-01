@@ -77,6 +77,11 @@ the Miche-style depth limit on Hs applied after the implicit solve, which
 `W3SRCE` skips with `IMPSOURCE = T`) and `ww3_jgs_converge_pr1616.patch`
 (NOAA-EMC WW3 PR #1616: the implicit solver's convergence test uses the
 restored spectrum; not yet in the UFS-Coastal WW3), both with `dir: WW3`.
+`ww3_sin4_diag.patch` (WW3 `w3src4md.F90`, diagnostics only) reports the node,
+position and spectrum when `w3sin4`'s high-frequency stress lookup gets a
+negative or NaN spectral tail (the index WW3 leaves without a lower bound,
+which segfaults there), as lines starting `NOSCOHO_SIN4` in the run's output,
+and uses the table's lowest row so the run goes on.
 A patched source must not be shared with
 unpatched projects:
 
